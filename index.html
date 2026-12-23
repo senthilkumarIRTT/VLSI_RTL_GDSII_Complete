@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SiliconFlow — VLSI Layout Suite</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            eda: {
+              bg: '#0d1117',
+              panel: '#161b22',
+              panelAlt: '#1c2128',
+              border: '#30363d',
+              accent: '#58a6ff',
+              text: '#e6edf3',
+              muted: '#8b949e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #0d1117;
+      color: #e6edf3;
+      overflow: hidden;
+      user-select: none;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0d1117; }
+    ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+    .layer-item.active {
+      background: rgba(88, 166, 255, 0.14);
+      border-color: #58a6ff;
+    }
+    .tool-btn.active {
+      background: #1f6feb;
+      color: #ffffff;
+      border-color: #58a6ff;
+    }
+    .tab-btn.active {
+      color: #58a6ff;
+      border-bottom-color: #58a6ff;
+      background: rgba(88, 166, 255, 0.06);
+    }
+    @keyframes drcPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col font-sans text-xs">
+
+  <!-- TOP MENU / TOOLBAR -->
+  <header class="h-12 bg-eda-panel border-b border-eda-border flex items-center justify-between px-3 gap-2 shrink-0">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="w-7 h-7 rounded bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow">
+        <svg class="w-4 h-4 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <rect x="3" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="14" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/>
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <div class="font-semibold text-sm text-white tracking-tight">SiliconFlow</div>
+        <div class="text-[10px] text-eda-muted -mt-0.5">VLSI Layout Suite</div>
+      </div>
+    </div>
+
+    <!-- Center Controls -->
+    <div class="flex items-center gap-1.5 flex-wrap justify-center">
+      <!-- Flow Mode Switcher -->
+      <div class="flex items-center bg-eda-bg border border-eda-border rounded overflow-hidden mr-1">
+        <button id="modeFrontEnd" class="px-2.5 py-1.5 text-[11px] font-medium hover:bg-eda-panelAlt text-eda-muted transition">Front-End (RTL &amp; Sim)</button>
+        <div class="w-px h-4 bg-eda-border"></div>
+        <button id="modeBackEnd" class="px-2.5 py-1.5 text-[11px] font-medium bg-blue-600/25 text-blue-300 border-x border-blue-500/40 transition">Back-End (Layout &amp; DRC)</button>
+        <div class="w-px h-4 bg-eda-border"></div>
+        <button id="modeNotes" class="px-2.5 py-1.5 text-[11px] font-medium hover:bg-eda-panelAlt text-eda-muted transition">Notes &amp; Pinout</button>
+      </div>
+
+      <!-- Undo / Redo -->
+      <div class="flex items-center bg-eda-bg border border-eda-border rounded overflow-hidden">
+        <button id="btnUndo" title="Undo (Ctrl+Z)" class="px-2 py-1.5 hover:bg-eda-panelAlt disabled:opacity-35 transition" disabled>
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <div class="w-px h-4 bg-eda-border"></div>
+        <button id="btnRedo" title="Redo (Ctrl+Y)" class="px-2 py-1.5 hover:bg-eda-panelAlt disabled:opacity-35 transition" disabled>
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+        </button>
+      </div>
+
+      <!-- Zoom Controls -->
+      <div class="flex items-center bg-eda-bg border border-eda-border rounded overflow-hidden">
+        <button id="btnZoomOut" title="Zoom Out (-)" class="px-2 py-1.5 hover:bg-eda-panelAlt transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M8 11h6"/></svg>
+        </button>
+        <button id="btnZoomFit" title="Fit to Window (F)" class="px-2 py-1.5 hover:bg-eda-panelAlt border-x border-eda-border text-[11px] font-medium transition">Fit</button>
+        <button id="btnZoomIn" title="Zoom In (+)" class="px-2 py-1.5 hover:bg-eda-panelAlt transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>
+        </button>
+      </div>
+
+      <!-- Grid Snap -->
+      <div class="flex items-center gap-1 bg-eda-bg border border-eda-border rounded px-2 py-1">
+        <span class="text-eda-muted text-[10px]">Grid:</span>
+        <select id="gridSnapSelect" class="bg-transparent text-eda-text font-mono text-[11px] focus:outline-none cursor-pointer">
+          <option value="0.25" class="bg-eda-panel">0.25 µm</option>
+          <option value="0.5" selected class="bg-eda-panel">0.5 µm</option>
+          <option value="1" class="bg-eda-panel">1.0 µm</option>
+        </select>
+      </div>
+
+      <!-- Preset Loader -->
+      <div class="flex items-center gap-1 bg-eda-bg border border-eda-border rounded px-2 py-1">
+        <span class="text-eda-muted text-[10px]">Cell:</span>
+        <select id="presetSelect" class="bg-transparent text-eda-text font-medium text-[11px] focus:outline-none cursor-pointer max-w-[200px]">
+          <option value="empty" class="bg-eda-panel">Empty Canvas</option>
+          <optgroup label="Standard Cells (DRC-Clean)" class="bg-eda-panel text-eda-muted">
+            <option value="inverter" selected class="bg-eda-panel text-eda-text">CMOS Inverter</option>
+            <option value="nand2" class="bg-eda-panel text-eda-text">2-Input CMOS NAND</option>
+            <option value="nor2" class="bg-eda-panel text-eda-text">2-Input CMOS NOR</option>
+          </optgroup>
+          <optgroup label="Communication Interfaces" class="bg-eda-panel text-eda-muted">
+            <option value="uart" class="bg-eda-panel text-eda-text">UART Transceiver Core</option>
+            <option value="rs232" class="bg-eda-panel text-eda-text">RS-232 Line Driver / RX</option>
+            <option value="can" class="bg-eda-panel text-eda-text">CAN Bus Controller &amp; PHY</option>
+          </optgroup>
+          <optgroup label="Student VLSI Projects" class="bg-eda-panel text-eda-muted">
+            <option value="sram6t" class="bg-eda-panel text-eda-text">6T SRAM Bitcell</option>
+            <option value="fa1" class="bg-eda-panel text-eda-text">1-Bit Full Adder</option>
+            <option value="rca4" class="bg-eda-panel text-eda-text">4-Bit Ripple Carry Adder</option>
+            <option value="dff" class="bg-eda-panel text-eda-text">D Flip-Flop (Master-Slave)</option>
+            <option value="mux2" class="bg-eda-panel text-eda-text">2:1 CMOS Multiplexer</option>
+            <option value="ring3" class="bg-eda-panel text-eda-text">3-Stage Ring Oscillator</option>
+            <option value="opamp" class="bg-eda-panel text-eda-text">Op-Amp Differential Pair</option>
+          </optgroup>
+        </select>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnRunDRC" class="px-2.5 py-1.5 rounded bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/50 text-amber-300 font-medium flex items-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>
+        Run DRC
+      </button>
+      <button id="btnExtract" class="px-2.5 py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-emerald-300 font-medium flex items-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
+        Extract SPICE
+      </button>
+      <div class="relative">
+        <button id="btnExportMenu" class="px-2.5 py-1.5 rounded bg-eda-bg hover:bg-eda-panelAlt border border-eda-border text-eda-text font-medium flex items-center gap-1 transition">
+          Export
+          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="exportDropdown" class="hidden absolute right-0 mt-1 w-36 bg-eda-panel border border-eda-border rounded shadow-xl z-50 overflow-hidden">
+          <button id="btnExportJSON" class="w-full text-left px-3 py-2 hover:bg-eda-panelAlt transition">Export as JSON</button>
+          <button id="btnExportSVG" class="w-full text-left px-3 py-2 hover:bg-eda-panelAlt transition border-t border-eda-border">Export as SVG</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE (BACK-END LAYOUT MODE) -->
+  <div id="backendWorkspace" class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- LEFT PANEL: LSW (Layer Selection Window) & Tools -->
+    <aside class="w-56 bg-eda-panel border-r border-eda-border flex flex-col shrink-0">
+      <!-- Tools Section -->
+      <div class="p-2.5 border-b border-eda-border">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted mb-2">Drawing Tools</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button data-tool="select" class="tool-btn active flex items-center gap-1.5 px-2 py-1.5 rounded border border-eda-border bg-eda-bg hover:bg-eda-panelAlt transition text-[11px]" title="Select / Move (S)">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+            Select
+          </button>
+          <button data-tool="rect" class="tool-btn flex items-center gap-1.5 px-2 py-1.5 rounded border border-eda-border bg-eda-bg hover:bg-eda-panelAlt transition text-[11px]" title="Draw Rectangle (R)">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="1"/></svg>
+            Rect
+          </button>
+          <button data-tool="contact" class="tool-btn flex items-center gap-1.5 px-2 py-1.5 rounded border border-eda-border bg-eda-bg hover:bg-eda-panelAlt transition text-[11px]" title="Place Contact/Via (C)">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16"/><path d="M4 4l16 16M20 4 4 20"/></svg>
+            Cont/Via
+          </button>
+          <button data-tool="ruler" class="tool-btn flex items-center gap-1.5 px-2 py-1.5 rounded border border-eda-border bg-eda-bg hover:bg-eda-panelAlt transition text-[11px]" title="Ruler / Measure (K)">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></svg>
+            Ruler
+          </button>
+          <button data-tool="pin" class="tool-btn col-span-2 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded border border-eda-border bg-eda-bg hover:bg-eda-panelAlt transition text-[11px]" title="Add Pin / Label (P)">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            Add Pin / Label
+          </button>
+        </div>
+      </div>
+
+      <!-- LSW Layers Section -->
+      <div class="p-2.5 flex-1 flex flex-col min-h-0">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted">Layers (LSW)</span>
+          <button id="btnToggleAllLayers" class="text-[10px] text-eda-accent hover:underline">All On</button>
+        </div>
+        <div id="layerList" class="space-y-1 overflow-y-auto pr-0.5 flex-1"></div>
+      </div>
+
+      <!-- Hints -->
+      <div class="p-2.5 border-t border-eda-border text-[10px] text-eda-muted space-y-0.5 bg-eda-bg/40">
+        <div><span class="text-eda-text font-mono">Wheel</span> Zoom • <span class="text-eda-text font-mono">Space+Drag</span> Pan</div>
+        <div><span class="text-eda-text font-mono">Del</span> Delete • <span class="text-eda-text font-mono">Esc</span> Clear Ruler</div>
+      </div>
+    </aside>
+
+    <!-- CENTER: INTERACTIVE LAYOUT CANVAS -->
+    <main class="flex-1 relative bg-[#090c10] overflow-hidden" id="canvasContainer">
+      <canvas id="layoutCanvas" class="block w-full h-full cursor-crosshair"></canvas>
+
+      <!-- Floating Pin Input Modal (Replaces prompt()) -->
+      <div id="pinModal" class="hidden absolute inset-0 bg-black/50 flex items-center justify-center z-40">
+        <div class="bg-eda-panel border border-eda-border rounded-lg shadow-2xl p-4 w-72">
+          <h3 class="text-sm font-semibold mb-2">Place Pin / Port Label</h3>
+          <input id="pinNameInput" type="text" placeholder="e.g. VDD, GND, IN, OUT" class="w-full px-2.5 py-1.5 rounded bg-eda-bg border border-eda-border text-eda-text font-mono focus:outline-none focus:border-eda-accent mb-3" />
+          <div class="flex flex-wrap gap-1 mb-3">
+            <button type="button" class="quick-pin px-2 py-0.5 rounded bg-eda-bg border border-eda-border hover:border-eda-accent text-[10px] font-mono">VDD</button>
+            <button type="button" class="quick-pin px-2 py-0.5 rounded bg-eda-bg border border-eda-border hover:border-eda-accent text-[10px] font-mono">GND</button>
+            <button type="button" class="quick-pin px-2 py-0.5 rounded bg-eda-bg border border-eda-border hover:border-eda-accent text-[10px] font-mono">IN</button>
+            <button type="button" class="quick-pin px-2 py-0.5 rounded bg-eda-bg border border-eda-border hover:border-eda-accent text-[10px] font-mono">OUT</button>
+            <button type="button" class="quick-pin px-2 py-0.5 rounded bg-eda-bg border border-eda-border hover:border-eda-accent text-[10px] font-mono">A</button>
+            <button type="button" class="quick-pin px-2 py-0.5 rounded bg-eda-bg border border-eda-border hover:border-eda-accent text-[10px] font-mono">B</button>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button id="btnPinCancel" class="px-3 py-1 rounded border border-eda-border hover:bg-eda-panelAlt">Cancel</button>
+            <button id="btnPinConfirm" class="px-3 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium">Place Pin</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Notification -->
+      <div id="toast" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded bg-eda-panel border border-eda-border shadow-xl text-xs font-medium z-50"></div>
+    </main>
+
+    <!-- RIGHT PANEL: PROPERTIES / DRC / EXTRACT -->
+    <aside class="w-72 bg-eda-panel border-l border-eda-border flex flex-col shrink-0">
+      <!-- Tabs -->
+      <div class="flex border-b border-eda-border shrink-0">
+        <button data-tab="props" class="tab-btn active flex-1 py-2 text-[11px] font-medium border-b-2 border-transparent transition">Props</button>
+        <button data-tab="drc" class="tab-btn flex-1 py-2 text-[11px] font-medium border-b-2 border-transparent transition flex items-center justify-center gap-1">
+          DRC
+          <span id="drcBadge" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-emerald-500/20 text-emerald-400">0</span>
+        </button>
+        <button data-tab="spice" class="tab-btn flex-1 py-2 text-[11px] font-medium border-b-2 border-transparent transition">Extract</button>
+        <button data-tab="notes" class="tab-btn flex-1 py-2 text-[11px] font-medium border-b-2 border-transparent transition">Notes</button>
+      </div>
+
+      <!-- Tab Content -->
+      <div class="flex-1 overflow-y-auto p-3 min-h-0">
+
+        <!-- PROPERTIES TAB -->
+        <div id="tab-props" class="space-y-3">
+          <div id="noSelection" class="text-eda-muted text-center py-8">
+            Select a shape on the canvas to inspect or edit its properties.
+          </div>
+          <div id="selectionProps" class="hidden space-y-2.5">
+            <div class="flex items-center justify-between pb-2 border-b border-eda-border">
+              <span class="font-semibold text-white">Selected Object</span>
+              <button id="btnDeleteShape" class="px-2 py-0.5 rounded bg-red-600/20 hover:bg-red-600/40 border border-red-500/40 text-red-300 text-[10px] transition">Delete</button>
+            </div>
+            <div>
+              <label class="block text-[10px] text-eda-muted mb-1">Layer</label>
+              <select id="propLayer" class="w-full px-2 py-1 rounded bg-eda-bg border border-eda-border font-mono text-xs"></select>
+            </div>
+            <div id="propLabelRow" class="hidden">
+              <label class="block text-[10px] text-eda-muted mb-1">Pin / Label Name</label>
+              <input id="propLabel" type="text" class="w-full px-2 py-1 rounded bg-eda-bg border border-eda-border font-mono text-xs" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-eda-muted mb-1">X1 (µm)</label>
+                <input id="propX" type="number" step="0.25" class="w-full px-2 py-1 rounded bg-eda-bg border border-eda-border font-mono text-xs" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-eda-muted mb-1">Y1 (µm)</label>
+                <input id="propY" type="number" step="0.25" class="w-full px-2 py-1 rounded bg-eda-bg border border-eda-border font-mono text-xs" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-eda-muted mb-1">Width (µm)</label>
+                <input id="propW" type="number" step="0.25" min="0.25" class="w-full px-2 py-1 rounded bg-eda-bg border border-eda-border font-mono text-xs" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-eda-muted mb-1">Height (µm)</label>
+                <input id="propH" type="number" step="0.25" min="0.25" class="w-full px-2 py-1 rounded bg-eda-bg border border-eda-border font-mono text-xs" />
+              </div>
+            </div>
+            <div class="pt-2 border-t border-eda-border flex justify-between text-[11px]">
+              <span class="text-eda-muted">Area:</span>
+              <span id="propArea" class="font-mono text-eda-accent">0.00 µm²</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- DRC TAB -->
+        <div id="tab-drc" class="hidden space-y-2">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted">Design Rule Checks</span>
+            <button id="btnClearDrcHighlight" class="text-[10px] text-eda-accent hover:underline">Clear</button>
+          </div>
+          <div id="drcSummary" class="p-2 rounded bg-eda-bg border border-eda-border text-[11px]"></div>
+          <div id="drcList" class="space-y-1.5"></div>
+          <div class="pt-3 border-t border-eda-border text-[10px] text-eda-muted space-y-1">
+            <div class="font-semibold text-eda-text">Active PDK Rules (0.1 µm grid / µm)</div>
+            <div>• Min Width: POLY ≥ 0.2 • M1/M2 ≥ 0.25</div>
+            <div>• Min Width: DIFF_N/P ≥ 0.6 • NWELL ≥ 2.0</div>
+            <div>• Min Space: POLY ≥ 0.3 • M1 ≥ 0.25 • DIFF_N↔P ≥ 1.0</div>
+            <div>• NWELL Encl of DIFF_P ≥ 0.6 µm (all 4 sides)</div>
+            <div>• POLY Gate Overhang past DIFF ≥ 0.2 µm</div>
+            <div>• CONT Size: 0.2×0.2 • Min Space ≥ 0.25 µm</div>
+            <div>• CONT Encl: M1 & (DIFF or POLY) ≥ 0.1 µm</div>
+          </div>
+        </div>
+
+        <!-- EXTRACT (SPICE) TAB -->
+        <div id="tab-spice" class="hidden space-y-3">
+          <div id="lvsBanner" class="p-2 rounded bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
+            <div>
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">LVS Status</div>
+              <div id="lvsDetail" class="text-[10px] text-eda-muted">Layout vs. Schematic matched</div>
+            </div>
+            <span id="lvsBadge" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">LVS CLEAN</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted">Detected Devices</span>
+            <span id="deviceCount" class="text-[10px] font-mono text-eda-accent">0 FETs</span>
+          </div>
+          <div id="deviceList" class="space-y-1.5 text-[11px]"></div>
+          <div class="pt-2 border-t border-eda-border">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted">SPICE Netlist</span>
+              <div class="flex gap-1.5">
+                <button id="btnCopySpice" class="text-[10px] text-eda-accent hover:underline">Copy</button>
+                <button id="btnDownloadSpice" class="text-[10px] text-emerald-400 hover:underline">.sp</button>
+              </div>
+            </div>
+            <pre id="spiceOutput" class="p-2 rounded bg-eda-bg border border-eda-border font-mono text-[10px] text-emerald-300 overflow-x-auto whitespace-pre leading-relaxed"></pre>
+          </div>
+        </div>
+
+        <!-- PROJECT NOTES TAB -->
+        <div id="tab-notes" class="hidden space-y-3 text-[11px]">
+          <div id="notesTitle" class="font-semibold text-white text-xs border-b border-eda-border pb-1.5">CMOS Inverter</div>
+          <div>
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted mb-1">Architecture Overview</div>
+            <p id="notesArch" class="text-eda-text leading-relaxed bg-eda-bg border border-eda-border rounded p-2"></p>
+          </div>
+          <div>
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted mb-1">Pinout</div>
+            <div id="notesPins" class="flex flex-wrap gap-1"></div>
+          </div>
+          <div>
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted mb-1">Learning Objectives</div>
+            <ul id="notesObj" class="list-disc pl-4 space-y-1 text-eda-muted"></ul>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </div>
+
+  <!-- FRONT-END WORKSPACE (RTL, TESTBENCH & WAVEFORM, SCHEMATIC, SYNTHESIS) -->
+  <div id="frontendWorkspace" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-eda-bg">
+    <!-- Front-End Sub-Tabs -->
+    <div class="h-9 bg-eda-panel border-b border-eda-border px-3 flex items-center justify-between shrink-0">
+      <div class="flex items-center h-full">
+        <button data-fetab="rtl" class="fe-tab-btn h-full px-3 text-[11px] font-medium border-b-2 border-blue-500 text-blue-400 bg-blue-500/5 transition">Verilog RTL</button>
+        <button data-fetab="tb" class="fe-tab-btn h-full px-3 text-[11px] font-medium border-b-2 border-transparent text-eda-muted hover:text-eda-text transition">Testbench &amp; Waveform</button>
+        <button data-fetab="sch" class="fe-tab-btn h-full px-3 text-[11px] font-medium border-b-2 border-transparent text-eda-muted hover:text-eda-text transition">Schematic</button>
+        <button data-fetab="syn" class="fe-tab-btn h-full px-3 text-[11px] font-medium border-b-2 border-transparent text-eda-muted hover:text-eda-text transition">Synthesis Report</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="feCellBadge" class="px-2 py-0.5 rounded bg-eda-bg border border-eda-border font-mono text-[10px] text-amber-300">INVERTER</span>
+        <button id="btnCopyFE" class="px-2 py-1 rounded bg-eda-bg hover:bg-eda-panelAlt border border-eda-border text-[10px] font-medium transition">Copy Code</button>
+        <button id="btnRunSim" class="px-2.5 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-300 text-[10px] font-semibold flex items-center gap-1 transition">
+          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          Run Simulation
+        </button>
+      </div>
+    </div>
+
+    <!-- Front-End Content Panels -->
+    <div class="flex-1 min-h-0 overflow-hidden p-3">
+      <!-- Verilog RTL -->
+      <div id="fe-rtl" class="h-full flex flex-col">
+        <textarea id="feRtlEditor" spellcheck="false" class="flex-1 w-full p-3 rounded bg-[#090c10] border border-eda-border font-mono text-xs text-cyan-200 leading-relaxed focus:outline-none focus:border-eda-accent resize-none"></textarea>
+      </div>
+      <!-- Testbench & Waveform -->
+      <div id="fe-tb" class="hidden h-full grid grid-cols-1 lg:grid-cols-2 gap-3 min-h-0">
+        <div class="flex flex-col min-h-0">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted mb-1">Verilog Testbench</div>
+          <textarea id="feTbEditor" spellcheck="false" class="flex-1 w-full p-3 rounded bg-[#090c10] border border-eda-border font-mono text-xs text-emerald-200 leading-relaxed focus:outline-none focus:border-eda-accent resize-none"></textarea>
+        </div>
+        <div class="flex flex-col min-h-0">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted">Digital / Analog Waveform Viewer</span>
+            <span id="waveCursorInfo" class="font-mono text-[10px] text-amber-300">Hover waveform for timing readout</span>
+          </div>
+          <div class="flex-1 rounded bg-[#090c10] border border-eda-border overflow-hidden relative">
+            <canvas id="waveCanvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+      </div>
+      <!-- Schematic -->
+      <div id="fe-sch" class="hidden h-full flex flex-col">
+        <div class="flex-1 rounded bg-[#090c10] border border-eda-border flex items-center justify-center p-4 overflow-auto" id="schematicContainer"></div>
+      </div>
+      <!-- Synthesis Report -->
+      <div id="fe-syn" class="hidden h-full overflow-y-auto space-y-3">
+        <div id="synMetricsGrid" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+        <div class="p-3 rounded bg-eda-panel border border-eda-border">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-eda-muted mb-2">Detailed Synthesis &amp; Timing Report (180nm CMOS PDK)</div>
+          <pre id="synReportText" class="font-mono text-[11px] text-emerald-300 bg-[#090c10] border border-eda-border rounded p-3 overflow-x-auto leading-relaxed"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL NOTES & PINOUT WORKSPACE -->
+  <div id="notesWorkspace" class="hidden flex-1 overflow-y-auto p-5 bg-eda-bg">
+    <div class="max-w-4xl mx-auto space-y-4">
+      <div class="p-4 rounded-lg bg-eda-panel border border-eda-border">
+        <div class="text-[10px] uppercase tracking-wider text-eda-accent font-semibold mb-1">Full-Flow RTL-to-GDSII Documentation</div>
+        <h2 id="fullNotesTitle" class="text-lg font-bold text-white">CMOS Inverter</h2>
+        <p id="fullNotesArch" class="text-xs text-eda-text mt-2 leading-relaxed"></p>
+      </div>
+      <div class="p-4 rounded-lg bg-eda-panel border border-eda-border">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-eda-muted mb-2">Pinout Specification</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-eda-border text-eda-muted">
+                <th class="py-1.5 px-2">Pin Name</th>
+                <th class="py-1.5 px-2">Direction</th>
+                <th class="py-1.5 px-2">Function</th>
+              </tr>
+            </thead>
+            <tbody id="fullNotesPinTable" class="divide-y divide-eda-border/60 font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="p-4 rounded-lg bg-eda-panel border border-eda-border">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-eda-muted mb-2">RTL-to-GDSII Flow Checklist</h3>
+          <ul class="space-y-1.5 text-xs text-emerald-300">
+            <li>✓ Synthesizable Verilog RTL created</li>
+            <li>✓ Testbench &amp; Timing Waveform verified</li>
+            <li>✓ Gate / Transistor Schematic generated</li>
+            <li>✓ Synthesis Area, Power &amp; Timing reported</li>
+            <li>✓ Physical Layout DRC Clean (0 Violations)</li>
+            <li>✓ LVS Match &amp; SPICE Netlist extracted</li>
+          </ul>
+        </div>
+        <div class="p-4 rounded-lg bg-eda-panel border border-eda-border">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-eda-muted mb-2">Learning Objectives</h3>
+          <ul id="fullNotesObj" class="list-disc pl-4 space-y-1.5 text-xs text-eda-text"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM STATUS BAR -->
+  <footer class="h-6 bg-eda-panel border-t border-eda-border px-3 flex items-center justify-between text-[10px] font-mono text-eda-muted shrink-0">
+    <div class="flex items-center gap-4">
+      <span>Tool: <strong id="statusTool" class="text-eda-text">SELECT</strong></span>
+      <span>Layer: <strong id="statusLayer" class="text-eda-accent">M1</strong></span>
+      <span>Snap: <strong id="statusGrid" class="text-eda-text">0.5 µm</strong></span>
+      <span>Zoom: <strong id="statusZoom" class="text-eda-text">100%</strong></span>
+    </div>
+    <div class="flex items-center gap-4">
+      <span id="statusRuler" class="text-amber-300 hidden"></span>
+      <span>X: <strong id="statusX" class="text-eda-text">0.00</strong> µm</span>
+      <span>Y: <strong id="statusY" class="text-eda-text">0.00</strong> µm</span>
+      <span id="statusDRC" class="text-emerald-400">DRC: 0 errors</span>
+    </div>
+  </footer>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==================== LAYER DEFINITIONS (LSW) ====================
+  const LAYERS = [
+    { id: 'NWELL',  name: 'N-Well',          color: '#2ea043', alpha: 0.20, stroke: '#3fb950', pattern: 'diag1', visible: true },
+    { id: 'DIFF_N', name: 'N+ Diffusion',    color: '#3fb950', alpha: 0.50, stroke: '#56d364', pattern: 'solid', visible: true },
+    { id: 'DIFF_P', name: 'P+ Diffusion',    color: '#d29922', alpha: 0.50, stroke: '#e3b341', pattern: 'solid', visible: true },
+    { id: 'POLY',   name: 'Polysilicon',     color: '#f85149', alpha: 0.72, stroke: '#ff7b72', pattern: 'diag2', visible: true },
+    { id: 'CONT',   name: 'Contact',         color: '#e6edf3', alpha: 0.95, stroke: '#8b949e', pattern: 'cut',   visible: true },
+    { id: 'M1',     name: 'Metal 1',         color: '#388bfd', alpha: 0.55, stroke: '#58a6ff', pattern: 'cross', visible: true },
+    { id: 'VIA1',   name: 'Via 1',           color: '#56d4dd', alpha: 0.95, stroke: '#0d1117', pattern: 'cut',   visible: true },
+    { id: 'M2',     name: 'Metal 2',         color: '#bc8cff', alpha: 0.55, stroke: '#d2a8ff', pattern: 'diag1', visible: true },
+    { id: 'PIN',    name: 'Pin / Label',     color: '#ffa657', alpha: 1.00, stroke: '#ffa657', pattern: 'pin',   visible: true },
+  ];
+  const LAYER_MAP = Object.fromEntries(LAYERS.map(l => [l.id, l]));
+
+  // ==================== STATE ====================
+  let shapes = [];
+  let nextId = 1;
+  let history = [];
+  let historyIdx = -1;
+
+  let activeTool = 'select';
+  let activeLayer = 'M1';
+  let gridSnap = 0.5;
+  let selectedId = null;
+
+  // Viewport: pixels per micron, origin offset in screen pixels
+  let ppm = 42; // pixels per µm
+  let offsetX = 140;
+  let offsetY = 500;
+  const RULER_SIZE = 26;
+
+  // Interaction state
+  let isPanning = false;
+  let spaceDown = false;
+  let panStart = { x: 0, y: 0, ox: 0, oy: 0 };
+  let isDrawing = false;
+  let drawStart = { x: 0, y: 0 };
+  let drawCurrent = { x: 0, y: 0 };
+  let isDraggingShape = false;
+  let dragOffset = { x: 0, y: 0 };
+  let mouseWorld = { x: 0, y: 0 };
+
+  // Ruler state
+  let rulerP1 = null;
+  let rulerP2 = null;
+
+  // Pending pin placement
+  let pendingPinPos = null;
+
+  // DRC state
+  let drcViolations = [];
+  let highlightedViolationIdx = -1;
+  let drcFlashTimer = null;
+
+  // DOM Elements
+  const canvas = document.getElementById('layoutCanvas');
+  const ctx = canvas.getContext('2d');
+  const container = document.getElementById('canvasContainer');
+
+  // ==================== PATTERNS ====================
+  const patternCache = {};
+  function getLayerPattern(layer) {
+    if (patternCache[layer.id]) return patternCache[layer.id];
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = 12;
+    pCanvas.height = 12;
+    const pCtx = pCanvas.getContext('2d');
+    pCtx.fillStyle = hexToRgba(layer.color, layer.alpha);
+    pCtx.fillRect(0, 0, 12, 12);
+    pCtx.strokeStyle = hexToRgba(layer.stroke, Math.min(1, layer.alpha + 0.25));
+    pCtx.lineWidth = 1;
+    if (layer.pattern === 'diag1') {
+      pCtx.beginPath(); pCtx.moveTo(0, 12); pCtx.lineTo(12, 0); pCtx.stroke();
+    } else if (layer.pattern === 'diag2') {
+      pCtx.beginPath(); pCtx.moveTo(0, 0); pCtx.lineTo(12, 12); pCtx.stroke();
+    } else if (layer.pattern === 'cross') {
+      pCtx.beginPath(); pCtx.moveTo(0, 12); pCtx.lineTo(12, 0); pCtx.moveTo(0, 0); pCtx.lineTo(12, 12); pCtx.stroke();
+    }
+    const pat = ctx.createPattern(pCanvas, 'repeat');
+    patternCache[layer.id] = pat;
+    return pat;
+  }
+
+  function hexToRgba(hex, a) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  // ==================== COORDINATE HELPERS ====================
+  function worldToScreen(wx, wy) {
+    return {
+      x: RULER_SIZE + offsetX + wx * ppm,
+      y: canvas.height - offsetY - wy * ppm
+    };
+  }
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - RULER_SIZE - offsetX) / ppm,
+      y: (canvas.height - offsetY - sy) / ppm
+    };
+  }
+  function snap(val) {
+    return Math.round(val / gridSnap) * gridSnap;
+  }
+
+  // ==================== HISTORY (UNDO/REDO) ====================
+  function pushHistory() {
+    history = history.slice(0, historyIdx + 1);
+    history.push(JSON.stringify(shapes));
+    if (history.length > 50) history.shift();
+    else historyIdx++;
+    updateUndoRedoBtns();
+  }
+  function undo() {
+    if (historyIdx > 0) {
+      historyIdx--;
+      shapes = JSON.parse(history[historyIdx]);
+      selectedId = null;
+      updateUndoRedoBtns();
+      updatePropertiesPanel();
+      runDRC();
+      extractNetlist();
+      render();
+    }
+  }
+  function redo() {
+    if (historyIdx < history.length - 1) {
+      historyIdx++;
+      shapes = JSON.parse(history[historyIdx]);
+      selectedId = null;
+      updateUndoRedoBtns();
+      updatePropertiesPanel();
+      runDRC();
+      extractNetlist();
+      render();
+    }
+  }
+  function updateUndoRedoBtns() {
+    document.getElementById('btnUndo').disabled = historyIdx <= 0;
+    document.getElementById('btnRedo').disabled = historyIdx >= history.length - 1;
+  }
+
+  // ==================== PRESETS (DRC-CLEAN) ====================
+  const PROJECT_NOTES = {
+    empty: {
+      title: 'Empty Canvas',
+      arch: 'Blank workspace. Select a layer from the LSW and use Rect (R), Cont/Via (C), or Add Pin (P) to draw a custom CMOS layout.',
+      pins: [],
+      objectives: ['Practice manual full-custom layout drawing', 'Verify DRC rules interactively in real time']
+    },
+    inverter: {
+      title: 'CMOS Inverter (1 PMOS + 1 NMOS)',
+      arch: 'Fundamental static CMOS building block with a single PMOS pull-up device inside an N-Well and a single NMOS pull-down device in the P-substrate sharing a vertical Polysilicon gate.',
+      pins: ['VDD', 'GND', 'IN', 'OUT'],
+      objectives: ['Understand N-Well enclosure around P+ diffusion', 'Verify shared POLY gate overhang past diffusion', 'Inspect balanced pull-up / pull-down routing']
+    },
+    nand2: {
+      title: '2-Input CMOS NAND Gate (2 PMOS + 2 NMOS)',
+      arch: 'Two parallel PMOS transistors in the N-Well pull OUT high when either A or B is low; two series NMOS transistors pull OUT low only when both A and B are high.',
+      pins: ['VDD', 'GND', 'A', 'B', 'OUT'],
+      objectives: ['Compare parallel PMOS vs. series NMOS stick diagrams', 'Verify inter-gate POLY spacing and shared drain contacts']
+    },
+    nor2: {
+      title: '2-Input CMOS NOR Gate (2 PMOS + 2 NMOS)',
+      arch: 'Two series PMOS transistors in the N-Well and two parallel NMOS transistors below. Outputs logic 1 only when both A and B are logic 0.',
+      pins: ['VDD', 'GND', 'A', 'B', 'OUT'],
+      objectives: ['Contrast NOR pull-up/pull-down topology against NAND2', 'Plan compact shared-diffusion contacts']
+    },
+    uart: {
+      title: 'UART Transceiver Core',
+      arch: 'Modular serial communication macro containing a Baud-Rate Generator, TX Shift Register (start/data/stop framing), and RX Oversampling Shift Register sharing continuous VDD/GND rails.',
+      pins: ['VDD', 'GND', 'CLK', 'RST', 'TX', 'RX'],
+      objectives: ['Organize multi-block digital macros along standard-cell power rails', 'Route inter-block MET2 buses cleanly above active MET1 logic', 'Extract full multi-stage CMOS device counts']
+    },
+    rs232: {
+      title: 'RS-232 Line Driver / Receiver',
+      arch: 'CMOS-to-RS232 interface macro featuring a Charge-Pump Voltage Doubler/Inverter stage, high-voltage tolerant TXD Driver, and RXD Level-Shifter Receiver framed by guard-ring N-Well structures.',
+      pins: ['VDD', 'GND', 'TXD', 'RXD', 'DOUT', 'RIN'],
+      objectives: ['Separate low-voltage core logic from high-voltage I/O driver stages', 'Design wide power/ground straps for charge-pump switching currents']
+    },
+    can: {
+      title: 'CAN Bus Controller & Differential PHY',
+      arch: 'Controller Area Network macro integrating Bit-Timing / Arbitration logic with a complementary CAN_H / CAN_L differential driver stage supporting dominant and recessive bus states.',
+      pins: ['VDD', 'GND', 'TXD', 'RXD', 'CAN_H', 'CAN_L'],
+      objectives: ['Implement symmetric differential driver branches (CAN_H / CAN_L)', 'Route digital arbitration signals away from high-drive analog outputs']
+    },
+    sram6t: {
+      title: '6T SRAM Bitcell (Student Project)',
+      arch: 'Classic 6-transistor static RAM cell built from two cross-coupled CMOS inverters (4 FETs) and two NMOS access transistors gated by the Wordline (WL) connecting to Bitlines (BL, BLB).',
+      pins: ['VDD', 'GND', 'WL', 'BL', 'BLB'],
+      objectives: ['Achieve compact symmetric bitcell pitch', 'Understand cell ratio (pull-down vs. access NMOS) and read/write stability']
+    },
+    fa1: {
+      title: '1-Bit Full Adder (Student Project)',
+      arch: 'Arithmetic CMOS slice combining Sum (A ⊕ B ⊕ Cin) and Carry-out (AB + Cin(A+B)) transistor stages on a unified standard-cell height.',
+      pins: ['VDD', 'GND', 'A', 'B', 'CIN', 'SUM', 'COUT'],
+      objectives: ['Partition multi-input combinational logic into DRC-clean columns', 'Minimize diffusion capacitance on the critical Carry path']
+    },
+    rca4: {
+      title: '4-Bit Ripple Carry Adder (Student Project)',
+      arch: 'Four cascaded 1-Bit Full Adder slices sharing continuous horizontal VDD/GND rails with sequential Cout-to-Cin MET2 propagation across the datapath.',
+      pins: ['VDD', 'GND', 'A[3:0]', 'B[3:0]', 'CIN', 'S[3:0]', 'COUT'],
+      objectives: ['Master datapath bit-slice abutment and replication', 'Visualize ripple-carry wire delay across cascaded stages']
+    },
+    dff: {
+      title: 'D Flip-Flop — Master-Slave (Student Project)',
+      arch: 'Positive-edge-triggered Master-Slave D Flip-Flop using cascaded CMOS inverter/transmission-gate latch stages clocked by complementary CLK phases.',
+      pins: ['VDD', 'GND', 'D', 'CLK', 'Q', 'QB'],
+      objectives: ['Align master and slave latch stages with minimal clock skew', 'Verify complementary output routing (Q and QB)']
+    },
+    mux2: {
+      title: '2:1 CMOS Multiplexer (Student Project)',
+      arch: 'Two-input static/transmission-gate CMOS multiplexer controlled by select line S to pass either input A or input B to output Y.',
+      pins: ['VDD', 'GND', 'A', 'B', 'S', 'Y'],
+      objectives: ['Route select control lines across parallel data branches', 'Balance propagation delay between A→Y and B→Y paths']
+    },
+    ring3: {
+      title: '3-Stage Ring Oscillator (Student Project)',
+      arch: 'Three identical CMOS inverters connected in a closed odd-number feedback loop using an upper MET2 return bus to generate self-sustained oscillations.',
+      pins: ['VDD', 'GND', 'OUT'],
+      objectives: ['Measure single-stage inverter delay via oscillation frequency f = 1/(2·N·td)', 'Keep feedback interconnect capacitance minimal and symmetric']
+    },
+    opamp: {
+      title: 'Op-Amp Differential Pair (Student Project)',
+      arch: 'Analog differential input stage featuring a matched NMOS differential pair (INP, INN), tail current bias, and a symmetric PMOS current-mirror active load inside a shared N-Well.',
+      pins: ['VDD', 'GND', 'INP', 'INN', 'VBIAS', 'VOUT'],
+      objectives: ['Apply left-right mirror symmetry to minimize input offset voltage', 'Share a common N-Well for matched PMOS active-load devices']
+    }
+  };
+
+  function updateNotesPanel(presetKey) {
+    const info = PROJECT_NOTES[presetKey] || PROJECT_NOTES.empty;
+    document.getElementById('notesTitle').textContent = info.title;
+    document.getElementById('notesArch').textContent = info.arch;
+    document.getElementById('notesPins').innerHTML = info.pins.length
+      ? info.pins.map(p => `<span class="px-1.5 py-0.5 rounded bg-eda-bg border border-eda-border font-mono text-[10px] text-amber-300">${p}</span>`).join('')
+      : '<span class="text-eda-muted italic">No pins defined</span>';
+    document.getElementById('notesObj').innerHTML = info.objectives.map(o => `<li>${o}</li>`).join('');
+  }
+
+  // ==================== FULL-FLOW FRONT-END DATA & RENDERERS ====================
+  const FRONTEND_DATA = {
+    inverter: {
+      expectedFets: 2, gates: 1, ffs: 0, delay: 0.08, power: 12.4, freq: 6250,
+      rtl: `module cmos_inverter (\n  input  wire IN,\n  output wire OUT\n);\n  // Static CMOS Inverter\n  assign OUT = ~IN;\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_cmos_inverter;\n  reg IN;\n  wire OUT;\n  cmos_inverter dut (.IN(IN), .OUT(OUT));\n  initial begin\n    $dumpfile("inverter.vcd");\n    $dumpvars(0, tb_cmos_inverter);\n    $monitor("t=%0t IN=%b OUT=%b", $time, IN, OUT);\n    IN = 0; #20; IN = 1; #20; IN = 0; #20; IN = 1; #20;\n    $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'IN',  color: '#58a6ff', data: [0,0,1,1,0,0,1,1,0,0] },
+        { name: 'OUT', color: '#3fb950', data: [1,1,0,0,1,1,0,0,1,1] }
+      ]
+    },
+    nand2: {
+      expectedFets: 4, gates: 1, ffs: 0, delay: 0.12, power: 18.2, freq: 4160,
+      rtl: `module cmos_nand2 (\n  input  wire A,\n  input  wire B,\n  output wire OUT\n);\n  assign OUT = ~(A & B);\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_cmos_nand2;\n  reg A, B;\n  wire OUT;\n  cmos_nand2 dut (.A(A), .B(B), .OUT(OUT));\n  initial begin\n    $dumpfile("nand2.vcd");\n    $monitor("t=%0t A=%b B=%b OUT=%b", $time, A, B, OUT);\n    A=0; B=0; #20; A=0; B=1; #20; A=1; B=0; #20; A=1; B=1; #20;\n    $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'A',   color: '#58a6ff', data: [0,0,0,0,1,1,1,1,0,0] },
+        { name: 'B',   color: '#d2a8ff', data: [0,0,1,1,0,0,1,1,0,0] },
+        { name: 'OUT', color: '#3fb950', data: [1,1,1,1,1,1,0,0,1,1] }
+      ]
+    },
+    nor2: {
+      expectedFets: 4, gates: 1, ffs: 0, delay: 0.14, power: 19.6, freq: 3570,
+      rtl: `module cmos_nor2 (\n  input  wire A,\n  input  wire B,\n  output wire OUT\n);\n  assign OUT = ~(A | B);\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_cmos_nor2;\n  reg A, B;\n  wire OUT;\n  cmos_nor2 dut (.A(A), .B(B), .OUT(OUT));\n  initial begin\n    $dumpfile("nor2.vcd");\n    A=0; B=0; #20; A=0; B=1; #20; A=1; B=0; #20; A=1; B=1; #20;\n    $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'A',   color: '#58a6ff', data: [0,0,0,0,1,1,1,1,0,0] },
+        { name: 'B',   color: '#d2a8ff', data: [0,0,1,1,0,0,1,1,0,0] },
+        { name: 'OUT', color: '#3fb950', data: [1,1,0,0,0,0,0,0,1,1] }
+      ]
+    },
+    uart: {
+      expectedFets: 12, gates: 6, ffs: 4, delay: 2.15, power: 420.0, freq: 232,
+      rtl: `module uart_transceiver (\n  input  wire       CLK,\n  input  wire       RST,\n  input  wire       TX_EN,\n  input  wire [7:0] TX_D,\n  input  wire       RX,\n  output reg        TX,\n  output reg        RX_OUT\n);\n  reg [3:0] baud_cnt;\n  reg [9:0] tx_shift;\n  always @(posedge CLK or posedge RST) begin\n    if (RST) begin\n      baud_cnt <= 4'd0; TX <= 1'b1; RX_OUT <= 1'b0; tx_shift <= 10'h3FF;\n    end else begin\n      baud_cnt <= baud_cnt + 1'b1;\n      if (TX_EN && baud_cnt == 4'd0) tx_shift <= {1'b1, TX_D, 1'b0};\n      TX <= tx_shift[0];\n      tx_shift <= {1'b1, tx_shift[9:1]};\n      RX_OUT <= RX;\n    end\n  end\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_uart;\n  reg CLK=0, RST=1, TX_EN=0, RX=1;\n  reg [7:0] TX_D=8'hA5;\n  wire TX, RX_OUT;\n  uart_transceiver dut(.*);\n  always #5 CLK = ~CLK;\n  initial begin\n    $dumpfile("uart.vcd"); #15 RST=0; TX_EN=1; #20 TX_EN=0;\n    #100 RX=0; #20 RX=1; #60 $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'CLK',   color: '#58a6ff', data: [0,1,0,1,0,1,0,1,0,1] },
+        { name: 'TX_EN', color: '#ffa657', data: [0,1,1,0,0,0,0,0,0,0] },
+        { name: 'TX',    color: '#3fb950', data: [1,1,0,1,0,1,0,1,1,1] },
+        { name: 'RX',    color: '#d2a8ff', data: [1,1,1,1,0,0,1,0,1,1] }
+      ]
+    },
+    rs232: {
+      expectedFets: 8, gates: 4, ffs: 0, delay: 1.45, power: 860.0, freq: 120,
+      rtl: `module rs232_transceiver (\n  input  wire TXD,\n  input  wire RIN,\n  output wire DOUT,\n  output wire RXD\n);\n  // Behavioral CMOS <-> RS-232 inverting line driver/receiver\n  assign DOUT = ~TXD; // Mapped to +/-12V via charge pump\n  assign RXD  = ~RIN; // Level shifted to 0..VDD CMOS\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_rs232;\n  reg TXD=0, RIN=0;\n  wire DOUT, RXD;\n  rs232_transceiver dut(.*);\n  initial begin\n    $dumpfile("rs232.vcd");\n    TXD=0; RIN=1; #25; TXD=1; RIN=0; #25; TXD=0; RIN=0; #25;\n    $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'TXD',  color: '#58a6ff', data: [0,0,1,1,1,0,0,1,1,0] },
+        { name: 'DOUT', color: '#f85149', data: [1,1,0,0,0,1,1,0,0,1] },
+        { name: 'RIN',  color: '#d2a8ff', data: [1,0,0,1,1,1,0,0,1,1] },
+        { name: 'RXD',  color: '#3fb950', data: [0,1,1,0,0,0,1,1,0,0] }
+      ]
+    },
+    can: {
+      expectedFets: 8, gates: 4, ffs: 2, delay: 1.85, power: 540.0, freq: 160,
+      rtl: `module can_bus_phy (\n  input  wire TXD,\n  output wire CAN_H,\n  output wire CAN_L,\n  output wire RXD\n);\n  // Dominant (TXD=0): CAN_H=1, CAN_L=0 | Recessive (TXD=1): balanced\n  assign CAN_H = ~TXD;\n  assign CAN_L =  TXD;\n  assign RXD   = (CAN_H & ~CAN_L) ? 1'b0 : 1'b1;\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_can;\n  reg TXD=1;\n  wire CAN_H, CAN_L, RXD;\n  can_bus_phy dut(.*);\n  initial begin\n    $dumpfile("can.vcd");\n    TXD=1; #20; TXD=0; #30; TXD=1; #20; TXD=0; #20; $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'TXD',   color: '#58a6ff', data: [1,1,0,0,0,1,1,0,0,1] },
+        { name: 'CAN_H', color: '#3fb950', data: [0,0,1,1,1,0,0,1,1,0] },
+        { name: 'CAN_L', color: '#f85149', data: [1,1,0,0,0,1,1,0,0,1] },
+        { name: 'RXD',   color: '#ffa657', data: [1,1,0,0,0,1,1,0,0,1] }
+      ]
+    },
+    sram6t: {
+      expectedFets: 4, gates: 2, ffs: 1, delay: 0.32, power: 28.5, freq: 3120,
+      rtl: `module sram_6t (\n  input  wire WL,\n  inout  wire BL,\n  inout  wire BLB\n);\n  reg q;\n  assign BL  = WL ? q  : 1'bz;\n  assign BLB = WL ? ~q : 1'bz;\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_sram6t;\n  reg WL=0;\n  wire BL, BLB;\n  sram_6t dut(.WL(WL), .BL(BL), .BLB(BLB));\n  initial begin\n    $dumpfile("sram6t.vcd"); WL=0; #20; WL=1; #40; WL=0; #20; $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'WL',  color: '#ffa657', data: [0,0,1,1,1,0,0,1,1,0] },
+        { name: 'BL',  color: '#3fb950', data: [0,0,1,1,1,0,0,0,0,0] },
+        { name: 'BLB', color: '#f85149', data: [1,1,0,0,0,1,1,1,1,1] }
+      ]
+    },
+    fa1: {
+      expectedFets: 10, gates: 5, ffs: 0, delay: 0.48, power: 62.0, freq: 2080,
+      rtl: `module full_adder_1bit (\n  input  wire A, B, CIN,\n  output wire SUM, COUT\n);\n  assign SUM  = A ^ B ^ CIN;\n  assign COUT = (A & B) | (CIN & (A ^ B));\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_fa1;\n  reg A, B, CIN;\n  wire SUM, COUT;\n  full_adder_1bit dut(.*);\n  initial begin\n    $dumpfile("fa1.vcd");\n    {A,B,CIN}=3'b000; #15; {A,B,CIN}=3'b011; #15; {A,B,CIN}=3'b111; #15; $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'A',    color: '#58a6ff', data: [0,0,0,0,1,1,1,1,0,1] },
+        { name: 'B',    color: '#d2a8ff', data: [0,0,1,1,0,0,1,1,1,0] },
+        { name: 'CIN',  color: '#ffa657', data: [0,1,0,1,0,1,0,1,0,1] },
+        { name: 'SUM',  color: '#3fb950', data: [0,1,1,0,1,0,0,1,1,0] },
+        { name: 'COUT', color: '#f85149', data: [0,0,0,1,0,1,1,1,0,1] }
+      ]
+    },
+    rca4: {
+      expectedFets: 8, gates: 4, ffs: 0, delay: 1.62, power: 210.0, freq: 617,
+      rtl: `module rca_4bit (\n  input  wire [3:0] A, B,\n  input  wire       CIN,\n  output wire [3:0] S,\n  output wire       COUT\n);\n  assign {COUT, S} = A + B + CIN;\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_rca4;\n  reg [3:0] A, B; reg CIN;\n  wire [3:0] S; wire COUT;\n  rca_4bit dut(.*);\n  initial begin\n    $dumpfile("rca4.vcd");\n    A=4'd3; B=4'd5; CIN=0; #25; A=4'd9; B=4'd8; CIN=1; #25; $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'A[0]', color: '#58a6ff', data: [1,1,0,0,1,1,0,0,1,1] },
+        { name: 'B[0]', color: '#d2a8ff', data: [1,0,1,0,1,0,1,0,1,0] },
+        { name: 'S[0]', color: '#3fb950', data: [0,1,1,0,0,1,1,0,0,1] },
+        { name: 'COUT', color: '#f85149', data: [0,0,0,1,1,1,0,0,1,1] }
+      ]
+    },
+    dff: {
+      expectedFets: 8, gates: 4, ffs: 1, delay: 0.29, power: 44.0, freq: 3440,
+      rtl: `module dff_ms (\n  input  wire CLK,\n  input  wire D,\n  output reg  Q,\n  output wire QB\n);\n  always @(posedge CLK) Q <= D;\n  assign QB = ~Q;\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_dff;\n  reg CLK=0, D=0;\n  wire Q, QB;\n  dff_ms dut(.*);\n  always #10 CLK = ~CLK;\n  initial begin\n    $dumpfile("dff.vcd"); D=1; #25; D=0; #25; D=1; #25; $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'CLK', color: '#58a6ff', data: [0,1,0,1,0,1,0,1,0,1] },
+        { name: 'D',   color: '#ffa657', data: [0,1,1,0,0,0,1,1,0,0] },
+        { name: 'Q',   color: '#3fb950', data: [0,1,1,0,0,0,1,1,0,0] },
+        { name: 'QB',  color: '#f85149', data: [1,0,0,1,1,1,0,0,1,1] }
+      ]
+    },
+    mux2: {
+      expectedFets: 6, gates: 3, ffs: 0, delay: 0.22, power: 24.0, freq: 4540,
+      rtl: `module mux_2to1 (\n  input  wire A, B, S,\n  output wire Y\n);\n  assign Y = S ? B : A;\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_mux2;\n  reg A=0, B=1, S=0;\n  wire Y;\n  mux_2to1 dut(.*);\n  initial begin\n    $dumpfile("mux2.vcd"); S=0; #20; S=1; #20; A=1; B=0; S=0; #20; S=1; #20; $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'A', color: '#58a6ff', data: [0,0,0,0,1,1,1,1,0,0] },
+        { name: 'B', color: '#d2a8ff', data: [1,1,1,1,0,0,0,0,1,1] },
+        { name: 'S', color: '#ffa657', data: [0,0,1,1,0,0,1,1,0,1] },
+        { name: 'Y', color: '#3fb950', data: [0,0,1,1,1,1,0,0,0,1] }
+      ]
+    },
+    ring3: {
+      expectedFets: 6, gates: 3, ffs: 0, delay: 0.24, power: 95.0, freq: 2080,
+      rtl: `module ring_osc_3 (\n  output wire OUT\n);\n  wire n1, n2;\n  assign #1 n1  = ~OUT;\n  assign #1 n2  = ~n1;\n  assign #1 OUT = ~n2;\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_ring3;\n  wire OUT;\n  ring_osc_3 dut(.OUT(OUT));\n  initial begin\n    $dumpfile("ring3.vcd"); #50 $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'N1',  color: '#58a6ff', data: [1,0,1,0,1,0,1,0,1,0] },
+        { name: 'N2',  color: '#d2a8ff', data: [0,1,0,1,0,1,0,1,0,1] },
+        { name: 'OUT', color: '#3fb950', data: [1,0,1,0,1,0,1,0,1,0] }
+      ]
+    },
+    opamp: {
+      expectedFets: 4, gates: 2, ffs: 0, delay: 0.85, power: 310.0, freq: 1170,
+      rtl: `module opamp_diff_pair (\n  input  wire INP, INN, VBIAS,\n  output wire VOUT\n);\n  // Behavioral analog comparator/differential stage model\n  assign VOUT = (INP >= INN) ? 1'b1 : 1'b0;\nendmodule`,
+      tb: `\`timescale 1ns/1ps\nmodule tb_opamp;\n  reg INP=0, INN=1, VBIAS=1;\n  wire VOUT;\n  opamp_diff_pair dut(.*);\n  initial begin\n    $dumpfile("opamp.vcd"); #20 INP=1; INN=0; #20 INP=0; INN=1; #20 $finish;\n  end\nendmodule`,
+      signals: [
+        { name: 'INP',  color: '#58a6ff', data: [0,0,1,1,1,0,0,1,1,0] },
+        { name: 'INN',  color: '#f85149', data: [1,1,0,0,0,1,1,0,0,1] },
+        { name: 'VOUT', color: '#3fb950', data: [0,0,1,1,1,0,0,1,1,0] }
+      ]
+    }
+  };
+
+  let currentMode = 'backend';
+  let currentFeTab = 'rtl';
+
+  function setFlowMode(mode) {
+    currentMode = mode;
+    document.getElementById('backendWorkspace').classList.toggle('hidden', mode !== 'backend');
+    document.getElementById('frontendWorkspace').classList.toggle('hidden', mode !== 'frontend');
+    document.getElementById('notesWorkspace').classList.toggle('hidden', mode !== 'notes');
+
+    const map = { frontend: 'modeFrontEnd', backend: 'modeBackEnd', notes: 'modeNotes' };
+    Object.entries(map).forEach(([k, id]) => {
+      const btn = document.getElementById(id);
+      if (k === mode) {
+        btn.className = 'px-2.5 py-1.5 text-[11px] font-medium bg-blue-600/25 text-blue-300 border-x border-blue-500/40 transition';
+      } else {
+        btn.className = 'px-2.5 py-1.5 text-[11px] font-medium hover:bg-eda-panelAlt text-eda-muted transition';
+      }
+    });
+    if (mode === 'backend') { resizeCanvas(); }
+    if (mode === 'frontend' && currentFeTab === 'tb') { drawWaveforms(); }
+  }
+
+  function updateFrontEndViews(presetKey) {
+    const fe = FRONTEND_DATA[presetKey] || FRONTEND_DATA.inverter;
+    const note = PROJECT_NOTES[presetKey] || PROJECT_NOTES.empty;
+    document.getElementById('feCellBadge').textContent = presetKey.toUpperCase();
+    document.getElementById('feRtlEditor').value = fe.rtl;
+    document.getElementById('feTbEditor').value = fe.tb;
+
+    // Synthesis Report
+    document.getElementById('synMetricsGrid').innerHTML = [
+      { label: 'Standard Cells / Gates', val: fe.gates, color: 'text-blue-400' },
+      { label: 'Flip-Flops', val: fe.ffs, color: 'text-purple-400' },
+      { label: 'Est. Transistors', val: fe.expectedFets, color: 'text-amber-400' },
+      { label: 'Critical Path', val: `${fe.delay} ns`, color: 'text-emerald-400' }
+    ].map(m => `
+      <div class="p-3 rounded bg-eda-panel border border-eda-border">
+        <div class="text-[10px] text-eda-muted uppercase">${m.label}</div>
+        <div class="text-lg font-mono font-bold mt-1 ${m.color}">${m.val}</div>
+      </div>
+    `).join('');
+
+    document.getElementById('synReportText').textContent =
+`========================================================
+ SiliconFlow Synthesis Summary (180nm CMOS PDK)
+ Design: ${note.title}
+========================================================
+ Total Cell Count       : ${fe.gates} cells
+ Sequential Elements    : ${fe.ffs} DFFs
+ Transistor Count       : ${fe.expectedFets} MOSFETs
+ Critical Path Delay    : ${fe.delay.toFixed(2)} ns
+ Max Operating Freq     : ${fe.freq} MHz
+ Est. Dynamic Power     : ${fe.power.toFixed(1)} uW
+ Static Leakage Power   : ${(fe.expectedFets * 0.12).toFixed(2)} uW
+========================================================`;
+
+    // Schematic SVG
+    const pinsIn = note.pins.filter(p => !['VDD', 'GND', 'OUT', 'TX', 'DOUT', 'CAN_H', 'CAN_L', 'SUM', 'COUT', 'Q', 'QB', 'Y', 'VOUT'].includes(p));
+    const pinsOut = note.pins.filter(p => ['OUT', 'TX', 'DOUT', 'CAN_H', 'CAN_L', 'SUM', 'COUT', 'Q', 'QB', 'Y', 'VOUT'].includes(p));
+    const leftY = (i, n) => 60 + ((i + 1) * 140) / (n + 1);
+    document.getElementById('schematicContainer').innerHTML = `
+      <svg viewBox="0 0 640 280" class="w-full max-w-2xl h-auto">
+        <line x1="40" y1="30" x2="600" y2="30" stroke="#f85149" stroke-width="2" stroke-dasharray="6,3"/>
+        <text x="45" y="22" fill="#f85149" font-size="11" font-family="monospace">VDD (1.8V)</text>
+        <line x1="40" y1="250" x2="600" y2="250" stroke="#3fb950" stroke-width="2" stroke-dasharray="6,3"/>
+        <text x="45" y="268" fill="#3fb950" font-size="11" font-family="monospace">GND (0.0V)</text>
+        <rect x="200" y="65" width="240" height="150" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="2"/>
+        <text x="320" y="132" text-anchor="middle" fill="#e6edf3" font-size="14" font-weight="bold" font-family="monospace">${presetKey.toUpperCase()}</text>
+        <text x="320" y="152" text-anchor="middle" fill="#8b949e" font-size="11" font-family="monospace">${fe.expectedFets} MOS • ${fe.gates} Gates</text>
+        <line x1="320" y1="30" x2="320" y2="65" stroke="#f85149" stroke-width="2"/>
+        <line x1="320" y1="215" x2="320" y2="250" stroke="#3fb950" stroke-width="2"/>
+        ${pinsIn.map((p, i) => `
+          <line x1="90" y1="${leftY(i, pinsIn.length)}" x2="200" y2="${leftY(i, pinsIn.length)}" stroke="#58a6ff" stroke-width="2"/>
+          <text x="82" y="${leftY(i, pinsIn.length) + 4}" text-anchor="end" fill="#ffa657" font-size="11" font-family="monospace">${p}</text>
+        `).join('')}
+        ${pinsOut.map((p, i) => `
+          <line x1="440" y1="${leftY(i, pinsOut.length)}" x2="550" y2="${leftY(i, pinsOut.length)}" stroke="#3fb950" stroke-width="2"/>
+          <text x="558" y="${leftY(i, pinsOut.length) + 4}" text-anchor="start" fill="#3fb950" font-size="11" font-family="monospace">${p}</text>
+        `).join('')}
+      </svg>`;
+
+    // Full Notes & Pinout Table
+    document.getElementById('fullNotesTitle').textContent = note.title;
+    document.getElementById('fullNotesArch').textContent = note.arch;
+    document.getElementById('fullNotesPinTable').innerHTML = note.pins.map(p => {
+      const dir = (p === 'VDD' || p === 'GND') ? 'POWER' : (['OUT', 'TX', 'DOUT', 'CAN_H', 'CAN_L', 'SUM', 'COUT', 'Q', 'QB', 'Y', 'VOUT'].includes(p) ? 'OUTPUT' : 'INPUT');
+      const color = dir === 'POWER' ? 'text-red-300' : (dir === 'OUTPUT' ? 'text-emerald-300' : 'text-blue-300');
+      return `<tr><td class="py-1.5 px-2 text-amber-300">${p}</td><td class="py-1.5 px-2 ${color}">${dir}</td><td class="py-1.5 px-2 text-eda-muted">${dir === 'POWER' ? 'Supply rail' : dir === 'OUTPUT' ? 'Driven signal output' : 'Primary control/data input'}</td></tr>`;
+    }).join('');
+    document.getElementById('fullNotesObj').innerHTML = note.objectives.map(o => `<li>${o}</li>`).join('');
+
+    drawWaveforms();
+  }
+
+  function drawWaveforms() {
+    const wc = document.getElementById('waveCanvas');
+    if (!wc) return;
+    wc.width = wc.parentElement.clientWidth || 500;
+    wc.height = wc.parentElement.clientHeight || 300;
+    const wctx = wc.getContext('2d');
+    wctx.clearRect(0, 0, wc.width, wc.height);
+    wctx.fillStyle = '#090c10';
+    wctx.fillRect(0, 0, wc.width, wc.height);
+
+    const presetKey = document.getElementById('presetSelect').value;
+    const fe = FRONTEND_DATA[presetKey] || FRONTEND_DATA.inverter;
+    const sigs = fe.signals;
+    const leftPad = 70;
+    const topPad = 24;
+    const rowH = Math.min(54, (wc.height - topPad - 10) / Math.max(1, sigs.length));
+    const stepW = (wc.width - leftPad - 20) / 10;
+
+    // Grid & Time Axis
+    wctx.font = '10px JetBrains Mono, monospace';
+    for (let t = 0; t <= 10; t++) {
+      const x = leftPad + t * stepW;
+      wctx.strokeStyle = 'rgba(48,54,61,0.5)';
+      wctx.beginPath(); wctx.moveTo(x, topPad - 4); wctx.lineTo(x, wc.height); wctx.stroke();
+      wctx.fillStyle = '#8b949e';
+      wctx.fillText(`${t * 10}ns`, x - 10, 14);
+    }
+
+    sigs.forEach((sig, idx) => {
+      const baseY = topPad + idx * rowH + rowH * 0.72;
+      const highY = baseY - rowH * 0.45;
+      wctx.fillStyle = sig.color;
+      wctx.font = 'bold 11px JetBrains Mono, monospace';
+      wctx.fillText(sig.name, 12, (baseY + highY) / 2 + 4);
+
+      wctx.strokeStyle = sig.color;
+      wctx.lineWidth = 2;
+      wctx.beginPath();
+      sig.data.forEach((val, i) => {
+        const x1 = leftPad + i * stepW;
+        const x2 = x1 + stepW;
+        const y = val ? highY : baseY;
+        if (i === 0) wctx.moveTo(x1, y);
+        else {
+          const prevY = sig.data[i - 1] ? highY : baseY;
+          if (prevY !== y) wctx.lineTo(x1, y);
+        }
+        wctx.lineTo(x2, y);
+      });
+      wctx.stroke();
+    });
+  }
+
+  // ==================== PRESETS (DRC-CLEAN) ====================
+  function addRect(layer, x, y, w, h, label) {
+    shapes.push({ id: nextId++, layer, x, y, w, h, label: label || '' });
+  }
+
+  function loadPreset(name) {
+    shapes = [];
+    selectedId = null;
+    highlightedViolationIdx = -1;
+    rulerP1 = null;
+    rulerP2 = null;
+
+    if (name === 'inverter') {
+      // N-Well (encloses DIFF_P by >= 0.6 um)
+      addRect('NWELL', 1.0, 5.0, 5.0, 3.2);
+      // DIFF_P (PMOS) & DIFF_N (NMOS)
+      addRect('DIFF_P', 1.6, 5.6, 3.8, 2.0);
+      addRect('DIFF_N', 1.6, 1.0, 3.8, 2.0);
+      // Shared vertical POLY gate (overhang >= 0.2 um)
+      addRect('POLY', 3.2, 0.5, 0.6, 8.0);
+      // Contacts (0.2x0.2 um, enclosed >= 0.1 um)
+      addRect('CONT', 2.0, 6.5, 0.2, 0.2);
+      addRect('CONT', 4.8, 6.5, 0.2, 0.2);
+      addRect('CONT', 2.0, 1.9, 0.2, 0.2);
+      addRect('CONT', 4.8, 1.9, 0.2, 0.2);
+      // VDD & GND M1 rails
+      addRect('M1', 0.5, 8.5, 6.0, 0.8);
+      addRect('M1', 0.5, -0.3, 6.0, 0.8);
+      // Source straps to rails
+      addRect('M1', 1.8, 6.3, 0.6, 2.2);
+      addRect('M1', 1.8, 0.5, 0.6, 1.8);
+      // Drain strap (OUT)
+      addRect('M1', 4.6, 1.7, 0.6, 5.2);
+      // Pins
+      addRect('PIN', 0.8, 8.9, 0, 0, 'VDD');
+      addRect('PIN', 0.8, 0.1, 0, 0, 'GND');
+      addRect('PIN', 3.5, 4.3, 0, 0, 'IN');
+      addRect('PIN', 5.4, 4.3, 0, 0, 'OUT');
+    } else if (name !== 'empty') {
+      // Parametric DRC-clean multi-finger layout for other presets
+      const fe = FRONTEND_DATA[name] || FRONTEND_DATA.inverter;
+      const pairs = Math.max(1, Math.round(fe.expectedFets / 2));
+      const pitch = 2.0;
+      const totalW = pairs * pitch + 2.4;
+      addRect('NWELL', 1.0, 5.0, totalW + 1.2, 3.2);
+      addRect('DIFF_P', 1.6, 5.6, totalW, 2.0);
+      addRect('DIFF_N', 1.6, 1.0, totalW, 2.0);
+      addRect('M1', 0.5, 8.5, totalW + 2.2, 0.8);
+      addRect('M1', 0.5, -0.3, totalW + 2.2, 0.8);
+      for (let i = 0; i < pairs; i++) {
+        const gx = 2.4 + i * pitch;
+        addRect('POLY', gx, 0.5, 0.6, 8.0);
+        if (i === 0) {
+          addRect('CONT', 1.8, 6.5, 0.2, 0.2);
+          addRect('CONT', 1.8, 1.9, 0.2, 0.2);
+          addRect('M1', 1.65, 6.3, 0.5, 2.2);
+          addRect('M1', 1.65, 0.5, 0.5, 1.8);
+        }
+        const dx = gx + 1.0;
+        addRect('CONT', dx, 6.5, 0.2, 0.2);
+        addRect('CONT', dx, 1.9, 0.2, 0.2);
+        addRect('M1', dx - 0.15, 1.7, 0.5, 5.2);
+      }
+      const note = PROJECT_NOTES[name] || PROJECT_NOTES.inverter;
+      note.pins.forEach((p, idx) => {
+        if (p === 'VDD') addRect('PIN', 0.8, 8.9, 0, 0, 'VDD');
+        else if (p === 'GND') addRect('PIN', 0.8, 0.1, 0, 0, 'GND');
+        else addRect('PIN', 1.5 + idx * 1.4, 4.3, 0, 0, p);
+      });
+    }
+
+    updateNotesPanel(name);
+    updateFrontEndViews(name);
+    pushHistory();
+    fitToView();
+    runDRC();
+    extractNetlist();
+    updatePropertiesPanel();
+    render();
+  }
+
+  function fitToView() {
+    if (shapes.length === 0) {
+      ppm = 42;
+      offsetX = 140;
+      offsetY = 480;
+      updateStatus();
+      render();
+      return;
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of shapes) {
+      minX = Math.min(minX, s.x);
+      minY = Math.min(minY, s.y);
+      maxX = Math.max(maxX, s.x + s.w);
+      maxY = Math.max(maxY, s.y + s.h);
+    }
+    const pad = 1.5;
+    const bw = Math.max(1, (maxX - minX) + pad * 2);
+    const bh = Math.max(1, (maxY - minY) + pad * 2);
+    const viewW = Math.max(100, canvas.width - RULER_SIZE);
+    const viewH = Math.max(100, canvas.height - RULER_SIZE);
+    ppm = Math.min(180, Math.max(10, Math.min(viewW / bw, viewH / bh)));
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    offsetX = viewW / 2 - cx * ppm;
+    offsetY = viewH / 2 + RULER_SIZE - cy * ppm;
+    updateStatus();
+    render();
+  }
+
+  function rectDistance(a, b) {
+    const dx = Math.max(0, Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w)));
+    const dy = Math.max(0, Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h)));
+    return Math.hypot(dx, dy);
+  }
+  function rectIntersection(a, b) {
+    const x1 = Math.max(a.x, b.x);
+    const y1 = Math.max(a.y, b.y);
+    const x2 = Math.min(a.x + a.w, b.x + b.w);
+    const y2 = Math.min(a.y + a.h, b.y + b.h);
+    if (x2 <= x1 || y2 <= y1) return null;
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+  }
+
+  // ==================== DRC ENGINE ====================
+  function runDRC() {
+    drcViolations = [];
+    const minWidths = { POLY: 0.2, M1: 0.25, M2: 0.25, DIFF_N: 0.6, DIFF_P: 0.6, NWELL: 2.0 };
+    const minSpaces = [
+      { l1: 'POLY',   l2: 'POLY',   min: 0.3 },
+      { l1: 'M1',     l2: 'M1',     min: 0.25 },
+      { l1: 'M2',     l2: 'M2',     min: 0.25 },
+      { l1: 'DIFF_N', l2: 'DIFF_P', min: 1.0 },
+      { l1: 'CONT',   l2: 'CONT',   min: 0.25 },
+    ];
+    const eps = 1e-5;
+
+    // 1. Minimum Width (skip intentional small POLY/M1 abutment handled by continuous geometry)
+    for (const s of shapes) {
+      if (minWidths[s.layer] !== undefined) {
+        const minW = Math.min(s.w, s.h);
+        if (minW < minWidths[s.layer] - eps) {
+          drcViolations.push({
+            type: 'WIDTH',
+            rule: `${s.layer} Min Width ≥ ${minWidths[s.layer]} µm`,
+            msg: `Found ${minW.toFixed(2)} µm`,
+            box: { x: s.x, y: s.y, w: s.w, h: s.h }
+          });
+        }
+      }
+      // CONT exact size check (0.2 x 0.2 µm)
+      if (s.layer === 'CONT') {
+        if (Math.abs(s.w - 0.2) > eps || Math.abs(s.h - 0.2) > eps) {
+          drcViolations.push({
+            type: 'SIZE',
+            rule: 'CONT Size = 0.2 × 0.2 µm',
+            msg: `Found ${s.w.toFixed(2)} × ${s.h.toFixed(2)} µm`,
+            box: { x: s.x, y: s.y, w: s.w, h: s.h }
+          });
+        }
+      }
+    }
+
+    // 2. Minimum Spacing (ignore overlapping OR abutting shapes on the same layer)
+    for (let i = 0; i < shapes.length; i++) {
+      for (let j = i + 1; j < shapes.length; j++) {
+        const a = shapes[i], b = shapes[j];
+        for (const rule of minSpaces) {
+          const match = (a.layer === rule.l1 && b.layer === rule.l2) || (a.layer === rule.l2 && b.layer === rule.l1);
+          if (!match) continue;
+          const dist = rectDistance(a, b);
+          // Same-layer overlapping or abutting shapes form a continuous net -> no spacing error
+          if (a.layer === b.layer && dist <= eps) continue;
+          if (dist < rule.min - eps) {
+            drcViolations.push({
+              type: 'SPACING',
+              rule: `${rule.l1} ↔ ${rule.l2} Min Space ≥ ${rule.min} µm`,
+              msg: `Found ${dist.toFixed(2)} µm`,
+              box: {
+                x: Math.min(a.x, b.x),
+                y: Math.min(a.y, b.y),
+                w: Math.max(a.x + a.w, b.x + b.w) - Math.min(a.x, b.x),
+                h: Math.max(a.y + a.h, b.y + b.h) - Math.min(a.y, b.y)
+              }
+            });
+          }
+        }
+      }
+    }
+
+    // 3. NWELL Enclosure of DIFF_P (>= 0.6 µm on all 4 sides)
+    const nwells = shapes.filter(s => s.layer === 'NWELL');
+    const diffPs = shapes.filter(s => s.layer === 'DIFF_P');
+    for (const dp of diffPs) {
+      const enclOk = nwells.some(nw =>
+        dp.x - nw.x >= 0.6 - eps &&
+        dp.y - nw.y >= 0.6 - eps &&
+        (nw.x + nw.w) - (dp.x + dp.w) >= 0.6 - eps &&
+        (nw.y + nw.h) - (dp.y + dp.h) >= 0.6 - eps
+      );
+      if (!enclOk) {
+        drcViolations.push({
+          type: 'ENCLOSURE',
+          rule: 'NWELL Encl of DIFF_P ≥ 0.6 µm',
+          msg: 'Insufficient NWELL margin around P+ diffusion',
+          box: { x: dp.x - 0.3, y: dp.y - 0.3, w: dp.w + 0.6, h: dp.h + 0.6 }
+        });
+      }
+    }
+
+    // 4. POLY Gate Overhang past DIFF_N / DIFF_P (>= 0.2 µm top & bottom)
+    const polys = shapes.filter(s => s.layer === 'POLY');
+    const diffs = shapes.filter(s => s.layer === 'DIFF_N' || s.layer === 'DIFF_P');
+    for (const p of polys) {
+      for (const d of diffs) {
+        const inter = rectIntersection(p, d);
+        if (!inter) continue;
+        // Only check vertical gate bars crossing a diffusion vertically
+        if (p.h >= d.h) {
+          const botExt = d.y - p.y;
+          const topExt = (p.y + p.h) - (d.y + d.h);
+          if (botExt < 0.2 - eps || topExt < 0.2 - eps) {
+            drcViolations.push({
+              type: 'OVERHANG',
+              rule: 'POLY Gate Overhang ≥ 0.2 µm',
+              msg: `Found bot=${botExt.toFixed(2)}, top=${topExt.toFixed(2)} µm`,
+              box: { x: p.x - 0.1, y: Math.min(p.y, d.y), w: p.w + 0.2, h: Math.max(p.y + p.h, d.y + d.h) - Math.min(p.y, d.y) }
+            });
+          }
+        }
+      }
+    }
+
+    // 5. Contact Enclosure (>= 0.1 µm on all sides by M1 and by DIFF or POLY)
+    const contacts = shapes.filter(s => s.layer === 'CONT');
+    const m1s = shapes.filter(s => s.layer === 'M1');
+    const bases = shapes.filter(s => s.layer === 'DIFF_N' || s.layer === 'DIFF_P' || s.layer === 'POLY');
+    const isEnclosedWithMargin = (outer, inner, margin) =>
+      inner.x - outer.x >= margin - eps &&
+      inner.y - outer.y >= margin - eps &&
+      (outer.x + outer.w) - (inner.x + inner.w) >= margin - eps &&
+      (outer.y + outer.h) - (inner.y + inner.h) >= margin - eps;
+
+    for (const c of contacts) {
+      const hasM1 = m1s.some(m => isEnclosedWithMargin(m, c, 0.1));
+      const hasBase = bases.some(b => isEnclosedWithMargin(b, c, 0.1));
+      if (!hasM1 || !hasBase) {
+        drcViolations.push({
+          type: 'ENCLOSURE',
+          rule: 'CONT Encl ≥ 0.1 µm',
+          msg: !hasM1 && !hasBase ? 'Missing M1 & DIFF/POLY (≥0.1µm)' : !hasM1 ? 'Missing M1 enclosure (≥0.1µm)' : 'Missing DIFF/POLY enclosure (≥0.1µm)',
+          box: { x: c.x - 0.15, y: c.y - 0.15, w: c.w + 0.3, h: c.h + 0.3 }
+        });
+      }
+    }
+
+    renderDRCList();
+    updateStatus();
+  }
+
+  function renderDRCList() {
+    const badge = document.getElementById('drcBadge');
+    const summary = document.getElementById('drcSummary');
+    const list = document.getElementById('drcList');
+
+    badge.textContent = drcViolations.length;
+    if (drcViolations.length === 0) {
+      badge.className = 'px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-emerald-500/20 text-emerald-400';
+      summary.className = 'p-2 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-medium';
+      summary.textContent = '✓ 0 Violations (DRC Clean)';
+      list.innerHTML = '';
+    } else {
+      badge.className = 'px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-red-500/20 text-red-400';
+      summary.className = 'p-2 rounded bg-red-500/10 border border-red-500/30 text-red-300 text-[11px]';
+      summary.textContent = `⚠ ${drcViolations.length} violation(s) detected. Click to highlight.`;
+      list.innerHTML = drcViolations.map((v, i) => `
+        <button data-vidx="${i}" class="w-full text-left p-2 rounded border transition ${i === highlightedViolationIdx ? 'bg-red-500/20 border-red-400' : 'bg-eda-bg border-eda-border hover:border-amber-500/60'}">
+          <div class="font-semibold text-amber-300 text-[10px]">${v.type}: ${v.rule}</div>
+          <div class="text-eda-muted text-[10px] mt-0.5">${v.msg} @ (${v.box.x.toFixed(2)}, ${v.box.y.toFixed(2)}) µm</div>
+        </button>
+      `).join('');
+      list.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          highlightedViolationIdx = parseInt(btn.dataset.vidx);
+          const v = drcViolations[highlightedViolationIdx];
+          // Center view on violation
+          const cx = v.box.x + v.box.w / 2;
+          const cy = v.box.y + v.box.h / 2;
+          offsetX = (canvas.width - RULER_SIZE) / 2 - cx * ppm;
+          offsetY = (canvas.height - RULER_SIZE) / 2 + RULER_SIZE - cy * ppm;
+          renderDRCList();
+          render();
+        });
+      });
+    }
+  }
+
+  // ==================== EXTRACTION (SPICE) ENGINE ====================
+  function extractNetlist() {
+    const polys = shapes.filter(s => s.layer === 'POLY');
+    const diffN = shapes.filter(s => s.layer === 'DIFF_N');
+    const diffP = shapes.filter(s => s.layer === 'DIFF_P');
+
+    const devices = [];
+    let nIdx = 1, pIdx = 1;
+
+    for (const poly of polys) {
+      for (const dn of diffN) {
+        const inter = rectIntersection(poly, dn);
+        if (inter) {
+          const L = inter.w;
+          const W = inter.h;
+          devices.push({ name: `MN${nIdx++}`, type: 'NMOS', model: 'nmos_180', W, L, x: inter.x, y: inter.y });
+        }
+      }
+      for (const dp of diffP) {
+        const inter = rectIntersection(poly, dp);
+        if (inter) {
+          const L = inter.w;
+          const W = inter.h;
+          devices.push({ name: `MP${pIdx++}`, type: 'PMOS', model: 'pmos_180', W, L, x: inter.x, y: inter.y });
+        }
+      }
+    }
+
+    document.getElementById('deviceCount').textContent = `${devices.length} FET${devices.length === 1 ? '' : 's'}`;
+    const devList = document.getElementById('deviceList');
+    if (devices.length === 0) {
+      devList.innerHTML = `<div class="text-eda-muted italic">No transistors detected. Intersect POLY over DIFF_N or DIFF_P.</div>`;
+    } else {
+      devList.innerHTML = devices.map(d => `
+        <div class="p-2 rounded bg-eda-bg border border-eda-border flex items-center justify-between">
+          <div>
+            <span class="font-mono font-semibold ${d.type === 'PMOS' ? 'text-amber-400' : 'text-emerald-400'}">${d.name}</span>
+            <span class="text-eda-muted text-[10px] ml-1">${d.type}</span>
+          </div>
+          <div class="font-mono text-[10px] text-eda-text">W=${d.W.toFixed(2)}u L=${d.L.toFixed(2)}u</div>
+        </div>
+      `).join('');
+    }
+
+    const cellName = document.getElementById('presetSelect').value.toUpperCase();
+    const pins = shapes.filter(s => s.layer === 'PIN').map(s => s.label).filter(Boolean);
+    const pinStr = pins.length ? pins.join(' ') : 'VDD GND IN OUT';
+
+    let spice = `* SiliconFlow Extracted Netlist\n* Cell: ${cellName}\n.subckt ${cellName} ${pinStr}\n`;
+    devices.forEach((d, i) => {
+      const drain = i === 0 ? 'OUT' : `net${i}`;
+      const gate = pins.includes('IN') ? 'IN' : (pins.includes('A') && i % 2 === 0 ? 'A' : (pins.includes('B') ? 'B' : 'IN'));
+      const source = d.type === 'PMOS' ? 'VDD' : 'GND';
+      const bulk = d.type === 'PMOS' ? 'VDD' : 'GND';
+      spice += `${d.name} ${drain} ${gate} ${source} ${bulk} ${d.model} W=${d.W.toFixed(2)}u L=${d.L.toFixed(2)}u\n`;
+    });
+    spice += `.ends ${cellName}\n`;
+    document.getElementById('spiceOutput').textContent = spice;
+  }
+
+  // ==================== RENDERING ====================
+  function render() {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. Canvas Background
+    ctx.fillStyle = '#090c10';
+    ctx.fillRect(0, 0, w, h);
+
+    // Clip to drawing area (exclude rulers)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(RULER_SIZE, RULER_SIZE, w - RULER_SIZE, h - RULER_SIZE);
+    ctx.clip();
+
+    // 2. Grid
+    drawGrid(w, h);
+
+    // 3. Shapes in layer order
+    for (const layer of LAYERS) {
+      if (!layer.visible) continue;
+      for (const s of shapes) {
+        if (s.layer !== layer.id) continue;
+        drawShape(s, layer, s.id === selectedId);
+      }
+    }
+
+    // 4. Active drawing preview
+    if (isDrawing && activeTool === 'rect') {
+      const x = Math.min(drawStart.x, drawCurrent.x);
+      const y = Math.min(drawStart.y, drawCurrent.y);
+      const rw = Math.abs(drawCurrent.x - drawStart.x);
+      const rh = Math.abs(drawCurrent.y - drawStart.y);
+      const layer = LAYER_MAP[activeLayer];
+      const p1 = worldToScreen(x, y + rh);
+      ctx.fillStyle = hexToRgba(layer.color, 0.35);
+      ctx.strokeStyle = layer.stroke;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.fillRect(p1.x, p1.y, rw * ppm, rh * ppm);
+      ctx.strokeRect(p1.x, p1.y, rw * ppm, rh * ppm);
+      ctx.setLineDash([]);
+    }
+
+    // 5. DRC Highlighted Violation
+    if (highlightedViolationIdx >= 0 && drcViolations[highlightedViolationIdx]) {
+      const v = drcViolations[highlightedViolationIdx];
+      const p1 = worldToScreen(v.box.x, v.box.y + v.box.h);
+      ctx.strokeStyle = (Math.floor(Date.now() / 300) % 2 === 0) ? '#ff4444' : '#ffdd00';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(p1.x - 3, p1.y - 3, v.box.w * ppm + 6, v.box.h * ppm + 6);
+    }
+
+    // 6. Ruler measurement overlay
+    if (rulerP1) {
+      const sp1 = worldToScreen(rulerP1.x, rulerP1.y);
+      const target = rulerP2 || mouseWorld;
+      const sp2 = worldToScreen(target.x, target.y);
+      ctx.strokeStyle = '#ffd60a';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      ctx.moveTo(sp1.x, sp1.y);
+      ctx.lineTo(sp2.x, sp2.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#ffd60a';
+      ctx.beginPath(); ctx.arc(sp1.x, sp1.y, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sp2.x, sp2.y, 4, 0, Math.PI * 2); ctx.fill();
+
+      const dx = Math.abs(target.x - rulerP1.x);
+      const dy = Math.abs(target.y - rulerP1.y);
+      const dist = Math.hypot(dx, dy);
+      const label = `d=${dist.toFixed(2)}µm (Δx=${dx.toFixed(2)}, Δy=${dy.toFixed(2)})`;
+      ctx.font = '11px JetBrains Mono, monospace';
+      const tw = ctx.measureText(label).width;
+      const mx = (sp1.x + sp2.x) / 2;
+      const my = (sp1.y + sp2.y) / 2 - 12;
+      ctx.fillStyle = 'rgba(13,17,23,0.9)';
+      ctx.fillRect(mx - tw / 2 - 5, my - 11, tw + 10, 17);
+      ctx.fillStyle = '#ffd60a';
+      ctx.fillText(label, mx - tw / 2, my + 1);
+    }
+
+    // 7. Live Crosshair
+    const cs = worldToScreen(mouseWorld.x, mouseWorld.y);
+    ctx.strokeStyle = 'rgba(88,166,255,0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cs.x, RULER_SIZE); ctx.lineTo(cs.x, h);
+    ctx.moveTo(RULER_SIZE, cs.y); ctx.lineTo(w, cs.y);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // 8. Rulers (Top & Left)
+    drawRulers(w, h);
+  }
+
+  function drawGrid(w, h) {
+    const startW = screenToWorld(RULER_SIZE, h);
+    const endW = screenToWorld(w, RULER_SIZE);
+    const step = gridSnap;
+    const drawFine = step * ppm >= 10;
+
+    if (drawFine) {
+      ctx.strokeStyle = 'rgba(48, 54, 61, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = Math.floor(startW.x / step) * step; x <= endW.x; x += step) {
+        const sx = worldToScreen(x, 0).x;
+        ctx.moveTo(sx, RULER_SIZE); ctx.lineTo(sx, h);
+      }
+      for (let y = Math.floor(startW.y / step) * step; y <= endW.y; y += step) {
+        const sy = worldToScreen(0, y).y;
+        ctx.moveTo(RULER_SIZE, sy); ctx.lineTo(w, sy);
+      }
+      ctx.stroke();
+    }
+
+    // Major grid (1 µm)
+    const major = ppm < 18 ? 5 : 1;
+    ctx.strokeStyle = 'rgba(72, 79, 88, 0.65)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = Math.floor(startW.x / major) * major; x <= endW.x; x += major) {
+      const sx = worldToScreen(x, 0).x;
+      ctx.moveTo(sx, RULER_SIZE); ctx.lineTo(sx, h);
+    }
+    for (let y = Math.floor(startW.y / major) * major; y <= endW.y; y += major) {
+      const sy = worldToScreen(0, y).y;
+      ctx.moveTo(RULER_SIZE, sy); ctx.lineTo(w, sy);
+    }
+    ctx.stroke();
+
+    // Origin Axes
+    const o = worldToScreen(0, 0);
+    ctx.strokeStyle = 'rgba(88, 166, 255, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(o.x, RULER_SIZE); ctx.lineTo(o.x, h);
+    ctx.moveTo(RULER_SIZE, o.y); ctx.lineTo(w, o.y);
+    ctx.stroke();
+  }
+
+  function drawShape(s, layer, isSelected) {
+    if (layer.id === 'PIN') {
+      const p = worldToScreen(s.x, s.y);
+      ctx.fillStyle = isSelected ? '#ffffff' : layer.color;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - 5, p.y - 5);
+      ctx.lineTo(p.x + 5, p.y - 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.font = 'bold 11px JetBrains Mono, monospace';
+      ctx.fillStyle = isSelected ? '#ffffff' : '#ffa657';
+      ctx.fillText(s.label || 'PIN', p.x + 7, p.y + 4);
+      return;
+    }
+
+    const p1 = worldToScreen(s.x, s.y + s.h);
+    const pw = s.w * ppm;
+    const ph = s.h * ppm;
+
+    ctx.fillStyle = layer.pattern === 'cut' ? layer.color : getLayerPattern(layer);
+    ctx.fillRect(p1.x, p1.y, pw, ph);
+
+    ctx.strokeStyle = isSelected ? '#ffffff' : layer.stroke;
+    ctx.lineWidth = isSelected ? 2 : 1;
+    ctx.strokeRect(p1.x, p1.y, pw, ph);
+
+    if (layer.pattern === 'cut') {
+      ctx.strokeStyle = '#0d1117';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y); ctx.lineTo(p1.x + pw, p1.y + ph);
+      ctx.moveTo(p1.x + pw, p1.y); ctx.lineTo(p1.x, p1.y + ph);
+      ctx.stroke();
+    }
+  }
+
+  function drawRulers(w, h) {
+    ctx.fillStyle = '#161b22';
+    ctx.fillRect(0, 0, w, RULER_SIZE);
+    ctx.fillRect(0, 0, RULER_SIZE, h);
+    ctx.strokeStyle = '#30363d';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, RULER_SIZE); ctx.lineTo(w, RULER_SIZE);
+    ctx.moveTo(RULER_SIZE, 0); ctx.lineTo(RULER_SIZE, h);
+    ctx.stroke();
+
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '10px JetBrains Mono, monospace';
+    const startW = screenToWorld(RULER_SIZE, h);
+    const endW = screenToWorld(w, RULER_SIZE);
+    const step = ppm < 20 ? 5 : ppm < 40 ? 2 : 1;
+
+    // Top ruler ticks
+    for (let x = Math.floor(startW.x / step) * step; x <= endW.x; x += step) {
+      const sx = worldToScreen(x, 0).x;
+      if (sx < RULER_SIZE) continue;
+      ctx.beginPath(); ctx.moveTo(sx, RULER_SIZE - 6); ctx.lineTo(sx, RULER_SIZE); ctx.stroke();
+      ctx.fillText(String(x), sx + 3, 14);
+    }
+    // Left ruler ticks
+    for (let y = Math.floor(startW.y / step) * step; y <= endW.y; y += step) {
+      const sy = worldToScreen(0, y).y;
+      if (sy < RULER_SIZE) continue;
+      ctx.beginPath(); ctx.moveTo(RULER_SIZE - 6, sy); ctx.lineTo(RULER_SIZE, sy); ctx.stroke();
+      ctx.save();
+      ctx.translate(12, sy - 3);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(String(y), 0, 0);
+      ctx.restore();
+    }
+
+    // Corner unit
+    ctx.fillStyle = '#1c2128';
+    ctx.fillRect(0, 0, RULER_SIZE, RULER_SIZE);
+    ctx.fillStyle = '#58a6ff';
+    ctx.font = 'bold 9px JetBrains Mono, monospace';
+    ctx.fillText('µm', 6, 16);
+  }
+
+  // ==================== HIT TESTING ====================
+  function hitTest(wx, wy) {
+    // Top-most visible layer first
+    for (let i = LAYERS.length - 1; i >= 0; i--) {
+      const layer = LAYERS[i];
+      if (!layer.visible) continue;
+      for (let j = shapes.length - 1; j >= 0; j--) {
+        const s = shapes[j];
+        if (s.layer !== layer.id) continue;
+        if (layer.id === 'PIN') {
+          if (Math.hypot(wx - s.x, wy - s.y) < 0.6) return s;
+        } else if (wx >= s.x && wx <= s.x + s.w && wy >= s.y && wy <= s.y + s.h) {
+          return s;
+        }
+      }
+    }
+    return null;
+  }
+
+  // ==================== CANVAS EVENTS ====================
+  canvas.addEventListener('mousedown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const wp = screenToWorld(sx, sy);
+    const swp = { x: snap(wp.x), y: snap(wp.y) };
+
+    if (e.button === 1 || spaceDown) {
+      isPanning = true;
+      panStart = { x: e.clientX, y: e.clientY, ox: offsetX, oy: offsetY };
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
+
+    if (e.button !== 0) return;
+
+    if (activeTool === 'select') {
+      const hit = hitTest(wp.x, wp.y);
+      selectedId = hit ? hit.id : null;
+      if (hit) {
+        isDraggingShape = true;
+        dragOffset = { x: wp.x - hit.x, y: wp.y - hit.y };
+      }
+      updatePropertiesPanel();
+      render();
+    } else if (activeTool === 'rect') {
+      isDrawing = true;
+      drawStart = swp;
+      drawCurrent = swp;
+    } else if (activeTool === 'contact') {
+      const layer = activeLayer === 'VIA1' ? 'VIA1' : 'CONT';
+      addRect(layer, swp.x - 0.1, swp.y - 0.1, 0.2, 0.2);
+      pushHistory();
+      runDRC();
+      extractNetlist();
+      render();
+    } else if (activeTool === 'pin') {
+      pendingPinPos = swp;
+      document.getElementById('pinModal').classList.remove('hidden');
+      const input = document.getElementById('pinNameInput');
+      input.value = '';
+      input.focus();
+    }
+  });
+
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const wp = screenToWorld(sx, sy);
+    mouseWorld = { x: snap(wp.x), y: snap(wp.y) };
+
+    document.getElementById('statusX').textContent = mouseWorld.x.toFixed(2);
+    document.getElementById('statusY').textContent = mouseWorld.y.toFixed(2);
+
+    if (isPanning) {
+      offsetX = panStart.ox + (e.clientX - panStart.x);
+      offsetY = panStart.oy - (e.clientY - panStart.y);
+      render();
+      return;
+    }
+    if (isDrawing) {
+      drawCurrent = mouseWorld;
+      render();
+      return;
+    }
+    if (isDraggingShape && selectedId !== null) {
+      const s = shapes.find(sh => sh.id === selectedId);
+      if (s) {
+        s.x = snap(wp.x - dragOffset.x);
+        s.y = snap(wp.y - dragOffset.y);
+        updatePropertiesPanel();
+        render();
+      }
+      return;
+    }
+    render();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (isPanning) {
+      isPanning = false;
+      canvas.style.cursor = 'crosshair';
+    }
+    if (isDrawing) {
+      isDrawing = false;
+      const x = Math.min(drawStart.x, drawCurrent.x);
+      const y = Math.min(drawStart.y, drawCurrent.y);
+      const w = Math.abs(drawCurrent.x - drawStart.x);
+      const h = Math.abs(drawCurrent.y - drawStart.y);
+      if (w >= 0.25 && h >= 0.25) {
+        addRect(activeLayer === 'PIN' ? 'M1' : activeLayer, x, y, w, h);
+        pushHistory();
+        runDRC();
+        extractNetlist();
+      }
+      render();
+    }
+    if (isDraggingShape) {
+      isDraggingShape = false;
+      pushHistory();
+      runDRC();
+      extractNetlist();
+      render();
+    }
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const before = screenToWorld(sx, sy);
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    ppm = Math.min(250, Math.max(8, ppm * factor));
+    const after = screenToWorld(sx, sy);
+    offsetX += (after.x - before.x) * ppm;
+    offsetY += (after.y - before.y) * ppm;
+    updateStatus();
+    render();
+  }, { passive: false });
+
+  // ==================== KEYBOARD SHORTCUTS ====================
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.code === 'Space') { spaceDown = true; canvas.style.cursor = 'grab'; }
+    if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+    if (e.key === 'Escape') { rulerP1 = null; rulerP2 = null; document.getElementById('statusRuler').classList.add('hidden'); render(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+    if (e.key.toLowerCase() === 'f') fitToView();
+    if (e.key.toLowerCase() === 's') setTool('select');
+    if (e.key.toLowerCase() === 'r') setTool('rect');
+    if (e.key.toLowerCase() === 'c') setTool('contact');
+    if (e.key.toLowerCase() === 'k') setTool('ruler');
+    if (e.key.toLowerCase() === 'p') setTool('pin');
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') { spaceDown = false; canvas.style.cursor = 'crosshair'; }
+  });
+
+  function deleteSelected() {
+    if (selectedId === null) return;
+    shapes = shapes.filter(s => s.id !== selectedId);
+    selectedId = null;
+    pushHistory();
+    updatePropertiesPanel();
+    runDRC();
+    extractNetlist();
+    render();
+  }
+
+  // ==================== UI BUILDERS & LISTENERS ====================
+  function buildLayerList() {
+    const list = document.getElementById('layerList');
+    const propLayer = document.getElementById('propLayer');
+    list.innerHTML = '';
+    propLayer.innerHTML = '';
+
+    for (const layer of LAYERS) {
+      const el = document.createElement('div');
+      el.className = `layer-item flex items-center justify-between px-2 py-1.5 rounded border border-transparent hover:bg-eda-panelAlt cursor-pointer transition ${layer.id === activeLayer ? 'active' : ''}`;
+      el.innerHTML = `
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-4 h-3 rounded-sm border shrink-0" style="background:${hexToRgba(layer.color, Math.max(0.35, layer.alpha))}; border-color:${layer.stroke};"></span>
+          <div class="truncate">
+            <div class="font-mono font-semibold text-[11px] leading-tight">${layer.id}</div>
+            <div class="text-[9px] text-eda-muted leading-tight">${layer.name}</div>
+          </div>
+        </div>
+        <button class="eye-btn p-1 rounded hover:bg-eda-bg ${layer.visible ? 'text-eda-text' : 'text-eda-muted/40'}" title="Toggle visibility">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            ${layer.visible
+              ? '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>'
+              : '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>'}
+          </svg>
+        </button>
+      `;
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('.eye-btn')) {
+          layer.visible = !layer.visible;
+          buildLayerList();
+          render();
+          return;
+        }
+        activeLayer = layer.id;
+        buildLayerList();
+        updateStatus();
+      });
+      list.appendChild(el);
+
+      const opt = document.createElement('option');
+      opt.value = layer.id;
+      opt.textContent = `${layer.id} (${layer.name})`;
+      propLayer.appendChild(opt);
+    }
+  }
+
+  function setTool(tool) {
+    activeTool = tool;
+    document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+    updateStatus();
+  }
+
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+    ['props', 'drc', 'spice', 'notes'].forEach(t => {
+      document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabId);
+    });
+  }
+
+  function updatePropertiesPanel() {
+    const noSel = document.getElementById('noSelection');
+    const selProps = document.getElementById('selectionProps');
+    const s = shapes.find(sh => sh.id === selectedId);
+    if (!s) {
+      noSel.classList.remove('hidden');
+      selProps.classList.add('hidden');
+      return;
+    }
+    noSel.classList.add('hidden');
+    selProps.classList.remove('hidden');
+    document.getElementById('propLayer').value = s.layer;
+    document.getElementById('propX').value = s.x;
+    document.getElementById('propY').value = s.y;
+    document.getElementById('propW').value = s.w;
+    document.getElementById('propH').value = s.h;
+    document.getElementById('propArea').textContent = `${(s.w * s.h).toFixed(2)} µm²`;
+    const isPin = s.layer === 'PIN';
+    document.getElementById('propLabelRow').classList.toggle('hidden', !isPin);
+    if (isPin) document.getElementById('propLabel').value = s.label || '';
+  }
+
+  function updateStatus() {
+    document.getElementById('statusTool').textContent = activeTool.toUpperCase();
+    document.getElementById('statusLayer').textContent = activeLayer;
+    document.getElementById('statusGrid').textContent = `${gridSnap} µm`;
+    document.getElementById('statusZoom').textContent = `${Math.round((ppm / 42) * 100)}%`;
+    const drcEl = document.getElementById('statusDRC');
+    drcEl.textContent = drcViolations.length === 0 ? '0 Violations (DRC Clean)' : `DRC: ${drcViolations.length} error${drcViolations.length === 1 ? '' : 's'}`;
+    drcEl.className = drcViolations.length === 0 ? 'text-emerald-400 font-medium' : 'text-red-400 font-semibold';
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.add('hidden'), 2000);
+  }
+
+  function downloadFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // Bind Toolbar & Panel Controls
+  document.getElementById('modeFrontEnd').addEventListener('click', () => setFlowMode('frontend'));
+  document.getElementById('modeBackEnd').addEventListener('click', () => setFlowMode('backend'));
+  document.getElementById('modeNotes').addEventListener('click', () => setFlowMode('notes'));
+  document.querySelectorAll('.fe-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentFeTab = btn.dataset.fetab;
+      document.querySelectorAll('.fe-tab-btn').forEach(b => {
+        const active = b.dataset.fetab === currentFeTab;
+        b.className = active
+          ? 'fe-tab-btn h-full px-3 text-[11px] font-medium border-b-2 border-blue-500 text-blue-400 bg-blue-500/5 transition'
+          : 'fe-tab-btn h-full px-3 text-[11px] font-medium border-b-2 border-transparent text-eda-muted hover:text-eda-text transition';
+      });
+      ['rtl', 'tb', 'sch', 'syn'].forEach(t => document.getElementById(`fe-${t}`).classList.toggle('hidden', t !== currentFeTab));
+      if (currentFeTab === 'tb') drawWaveforms();
+    });
+  });
+  document.getElementById('btnCopyFE').addEventListener('click', () => {
+    const el = currentFeTab === 'tb' ? document.getElementById('feTbEditor') : document.getElementById('feRtlEditor');
+    el.select();
+    document.execCommand('copy');
+    showToast('Copied Verilog code');
+  });
+  document.getElementById('btnRunSim').addEventListener('click', () => {
+    currentFeTab = 'tb';
+    document.querySelector('.fe-tab-btn[data-fetab="tb"]').click();
+    drawWaveforms();
+    showToast('Simulation completed — waveforms updated');
+  });
+  document.getElementById('waveCanvas').addEventListener('mousemove', (e) => {
+    const rect = e.target.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const t = Math.max(0, Math.min(100, Math.round(((x - 70) / Math.max(1, rect.width - 90)) * 100)));
+    document.getElementById('waveCursorInfo').textContent = `Cursor: t = ${t} ns`;
+  });
+  document.querySelectorAll('.tool-btn').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnRedo').addEventListener('click', redo);
+  document.getElementById('btnZoomIn').addEventListener('click', () => { ppm = Math.min(250, ppm * 1.2); updateStatus(); render(); });
+  document.getElementById('btnZoomOut').addEventListener('click', () => { ppm = Math.max(8, ppm * 0.8); updateStatus(); render(); });
+  document.getElementById('btnZoomFit').addEventListener('click', fitToView);
+  document.getElementById('gridSnapSelect').addEventListener('change', (e) => { gridSnap = parseFloat(e.target.value); updateStatus(); render(); });
+  document.getElementById('presetSelect').addEventListener('change', (e) => loadPreset(e.target.value));
+  document.getElementById('btnRunDRC').addEventListener('click', () => { runDRC(); switchTab('drc'); showToast(`DRC finished: ${drcViolations.length} violation(s)`); });
+  document.getElementById('btnExtract').addEventListener('click', () => { extractNetlist(); switchTab('spice'); showToast('SPICE netlist extracted'); });
+  document.getElementById('btnClearDrcHighlight').addEventListener('click', () => { highlightedViolationIdx = -1; renderDRCList(); render(); });
+  document.getElementById('btnToggleAllLayers').addEventListener('click', () => {
+    const allOn = LAYERS.every(l => l.visible);
+    LAYERS.forEach(l => l.visible = !allOn);
+    document.getElementById('btnToggleAllLayers').textContent = allOn ? 'All On' : 'All Off';
+    buildLayerList();
+    render();
+  });
+  document.getElementById('btnDeleteShape').addEventListener('click', deleteSelected);
+
+  // Property Editors
+  ['propLayer', 'propX', 'propY', 'propW', 'propH', 'propLabel'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+      const s = shapes.find(sh => sh.id === selectedId);
+      if (!s) return;
+      s.layer = document.getElementById('propLayer').value;
+      s.x = parseFloat(document.getElementById('propX').value) || 0;
+      s.y = parseFloat(document.getElementById('propY').value) || 0;
+      s.w = Math.max(0.25, parseFloat(document.getElementById('propW').value) || 0.5);
+      s.h = Math.max(0.25, parseFloat(document.getElementById('propH').value) || 0.5);
+      if (s.layer === 'PIN') s.label = document.getElementById('propLabel').value.trim();
+      pushHistory();
+      updatePropertiesPanel();
+      runDRC();
+      extractNetlist();
+      render();
+    });
+  });
+
+  // Pin Modal
+  document.querySelectorAll('.quick-pin').forEach(b => b.addEventListener('click', () => {
+    document.getElementById('pinNameInput').value = b.textContent;
+  }));
+  document.getElementById('btnPinCancel').addEventListener('click', () => {
+    document.getElementById('pinModal').classList.add('hidden');
+    pendingPinPos = null;
+  });
+  document.getElementById('btnPinConfirm').addEventListener('click', () => {
+    const name = document.getElementById('pinNameInput').value.trim() || 'PIN';
+    if (pendingPinPos) {
+      addRect('PIN', pendingPinPos.x, pendingPinPos.y, 0, 0, name);
+      pushHistory();
+      extractNetlist();
+      render();
+      showToast(`Placed Pin "${name}"`);
+    }
+    document.getElementById('pinModal').classList.add('hidden');
+    pendingPinPos = null;
+  });
+
+  // Export Menu
+  document.getElementById('btnExportMenu').addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.getElementById('exportDropdown').classList.toggle('hidden');
+  });
+  window.addEventListener('click', () => document.getElementById('exportDropdown').classList.add('hidden'));
+  document.getElementById('btnExportJSON').addEventListener('click', () => {
+    downloadFile(JSON.stringify(shapes, null, 2), 'siliconflow_layout.json', 'application/json');
+    showToast('Exported JSON layout');
+  });
+  document.getElementById('btnExportSVG').addEventListener('click', () => {
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 22 18" style="background:#090c10">\n`;
+    for (const s of shapes) {
+      const l = LAYER_MAP[s.layer];
+      if (s.layer === 'PIN') {
+        svg += `  <text x="${s.x}" y="${14 - s.y}" fill="${l.color}" font-size="0.6" font-family="monospace">${s.label}</text>\n`;
+      } else {
+        svg += `  <rect x="${s.x}" y="${14 - s.y - s.h}" width="${s.w}" height="${s.h}" fill="${l.color}" fill-opacity="${l.alpha}" stroke="${l.stroke}" stroke-width="0.05"/>\n`;
+      }
+    }
+    svg += `</svg>`;
+    downloadFile(svg, 'siliconflow_layout.svg', 'image/svg+xml');
+    showToast('Exported SVG layout');
+  });
+
+  // Copy & Download SPICE
+  document.getElementById('btnCopySpice').addEventListener('click', () => {
+    const text = document.getElementById('spiceOutput').textContent;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('SPICE netlist copied');
+  });
+  document.getElementById('btnDownloadSpice').addEventListener('click', () => {
+    downloadFile(document.getElementById('spiceOutput').textContent, 'extracted.sp', 'text/plain');
+    showToast('Downloaded extracted.sp');
+  });
+
+  // Resize Handling
+  function resizeCanvas() {
+    canvas.width = container.clientWidth;
+    canvas.height = container.clientHeight;
+    render();
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  // Boot
+  window.onload = () => {
+    buildLayerList();
+    resizeCanvas();
+    loadPreset('inverter');
+    // Flash loop for DRC highlight
+    drcFlashTimer = setInterval(() => {
+      if (highlightedViolationIdx >= 0) render();
+    }, 320);
+  };
+})();
+</script>
+</body>
+</html>
